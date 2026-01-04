@@ -1,11 +1,5 @@
 ﻿namespace Corpus.Cli.Commands;
 
-public interface ICommand
-{
-    bool Use(string command);
-    int Execute(string[] args);
-}
-
 public class InitCommand : ICommand
 {
     public bool Use(string command)
@@ -18,8 +12,8 @@ public class InitCommand : ICommand
         try
         {
             var root = Directory.GetCurrentDirectory();
-            var corpusDir = Path.Combine(root, CorpusDirName);
-            var configPath = Path.Combine(corpusDir, ConfigFileName);
+            var corpusDir = Path.Combine(root, Constants.CorpusDirName);
+            var configPath = Path.Combine(corpusDir, Constants.ConfigFileName);
 
             if (Directory.Exists(corpusDir))
             {
@@ -51,9 +45,6 @@ public class InitCommand : ICommand
             return 1;
         } 
     }
-    
-    private const string CorpusDirName = ".corpus";
-    private const string ConfigFileName = "config.toml";
     
     private static string GenerateDefaultConfig()
     {

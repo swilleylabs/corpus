@@ -3,7 +3,8 @@ using Corpus.Cli.Commands;
 
 var commands = new List<ICommand>
 {
-    new InitCommand()
+    new InitCommand(),
+    new IndexCommand()
 };
 var commandParser = new CommandParser(commands);
 return commandParser.Parse(args);
