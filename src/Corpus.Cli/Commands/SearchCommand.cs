@@ -81,6 +81,9 @@ public class SearchCommand : ICommand
                 var r = ordered[i];
                 Console.WriteLine($"[{i + 1}] {r.Path} (matches: {r.MatchCount})");
             }
+            
+            var lastSearchPath = Path.Combine(corpusDir, Constants.IndexDirName, "last_search.txt");
+            File.WriteAllLines(lastSearchPath, ordered.Select(r => r.Path));
 
             return 0;
         }
