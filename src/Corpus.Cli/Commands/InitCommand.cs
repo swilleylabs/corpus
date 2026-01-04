@@ -13,6 +13,8 @@ public class InitCommand : ICommand
         {
             var root = Directory.GetCurrentDirectory();
             var corpusDir = Path.Combine(root, Constants.CorpusDirName);
+            var indexDir = Path.Combine(corpusDir, Constants.IndexDirName);
+            var cacheDir = Path.Combine(corpusDir, Constants.CacheDirName);
             var configPath = Path.Combine(corpusDir, Constants.ConfigFileName);
 
             if (Directory.Exists(corpusDir))
@@ -22,6 +24,8 @@ public class InitCommand : ICommand
             }
 
             Directory.CreateDirectory(corpusDir);
+            Directory.CreateDirectory(indexDir);
+            Directory.CreateDirectory(cacheDir);
 
             var toml = GenerateDefaultConfig();
             File.WriteAllText(configPath, toml);

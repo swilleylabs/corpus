@@ -1,6 +1,10 @@
-﻿namespace Corpus.Cli.Commands;
+﻿using Corpus.Core;
 
-public class IndexCommand : ICommand
+namespace Corpus.Cli.Commands;
+
+public class IndexCommand(
+    ICorpusEngine engine,
+    IMarkdownParser markdownParser) : ICommand
 {
     public bool Use(string command)
     {
@@ -21,17 +25,22 @@ public class IndexCommand : ICommand
             }
 
             var indexDir = Path.Combine(corpusDir, Constants.IndexDirName);
+            // idempotent - improve later
+            Directory.Delete(indexDir, true);
             Directory.CreateDirectory(indexDir);
-
-            var indexFilePath = Path.Combine(indexDir, Constants.IndexFileName);
-
+            
             var markdownFiles = FindMarkdownFiles(root);
-
-            File.WriteAllLines(indexFilePath, markdownFiles);
+            foreach (var filePath in markdownFiles)
+            {
+                var markdown = File.ReadAllText(filePath);
+                var content = new CorpusDocumentContent(markdown, markdownParser);
+                var document = new CorpusDocument(filePath, content);
+                engine.Index(document, indexDir);
+            }
 
             Console.WriteLine("Indexed corpus");
             Console.WriteLine($"  files: {markdownFiles.Count}");
-            Console.WriteLine($"  index: {indexFilePath}");
+            Console.WriteLine($"  index: {indexDir}");
 
             return 0;
         }

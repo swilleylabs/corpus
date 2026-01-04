@@ -16,7 +16,7 @@ public class OpenCommand : ICommand
             return 2;
         }
 
-        if (!int.TryParse(args[0], out var index) || index <= 0)
+        if (!int.TryParse(args[1], out var index) || index <= 0)
         {
             Console.Error.WriteLine("Invalid index. Must be a positive number.");
             return 2;
@@ -26,7 +26,7 @@ public class OpenCommand : ICommand
         {
             var root = Directory.GetCurrentDirectory();
             var corpusDir = Path.Combine(root, Constants.CorpusDirName);
-            var indexDir = Path.Combine(corpusDir, Constants.IndexDirName);
+            var indexDir = Path.Combine(corpusDir, Constants.CacheDirName);
             var lastSearchPath = Path.Combine(indexDir, "last_search.txt");
 
             if (!Directory.Exists(corpusDir))
