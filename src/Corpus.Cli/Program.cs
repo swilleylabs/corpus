@@ -4,7 +4,8 @@ using Corpus.Cli.Commands;
 var commands = new List<ICommand>
 {
     new InitCommand(),
-    new IndexCommand()
+    new IndexCommand(),
+    new SearchCommand()
 };
 var commandParser = new CommandParser(commands);
 return commandParser.Parse(args);
