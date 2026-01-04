@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/docs/" />
+  <Folder Name="/examples/" />
+  <Folder Name="/src/">
+    <Project Path="src/Corpus.Cli/Corpus.Cli.csproj" />
+    <Project Path="src/Corpus.Core/Corpus.Core.csproj" />
+    <Project Path="src/Corpus.Engine/Corpus.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+</Solution>
