@@ -1,0 +1,12 @@
+services:
+  corpus-webui:
+    build:
+      context: .
+      dockerfile: src/Corpus.WebUI/Dockerfile
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      - DataDirectory=/app/data
+    volumes:
+      - C:/Users/rober/OneDrive/Documents/CorpusKnowledge:/app/data

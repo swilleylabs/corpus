@@ -6,6 +6,7 @@
     <Project Path="src/Corpus.Core/Corpus.Core.csproj" />
     <Project Path="src/Corpus.Engine.Lucene/Corpus.Engine.Lucene.csproj" />
     <Project Path="src/Corpus.Engine/Corpus.Engine.csproj" />
+    <Project Path="src/Corpus.WebUI/Corpus.WebUI.csproj" />
   </Folder>
   <Folder Name="/tests/" />
 </Solution>
