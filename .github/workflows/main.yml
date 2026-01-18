@@ -1,0 +1,21 @@
+name: Main Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - '*'
+
+jobs:
+  vm-job:
+    name: Build and Run Tests
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v1
+      
+    - name: .NET Build Core
+      run: dotnet build src/Corpus.Application/Corpus.Application.csproj -c Release /p:CI=true
