@@ -2,6 +2,7 @@
   <Folder Name="/docs/" />
   <Folder Name="/examples/" />
   <Folder Name="/src/">
+    <Project Path="src/Corpus.Application/Corpus.Application.csproj" />
     <Project Path="src/Corpus.Cli/Corpus.Cli.csproj" />
     <Project Path="src/Corpus.Core/Corpus.Core.csproj" />
     <Project Path="src/Corpus.Engine.Lucene/Corpus.Engine.Lucene.csproj" />

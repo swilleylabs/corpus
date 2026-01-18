@@ -1,6 +1,6 @@
-﻿using Corpus.Cli.Commands;
+﻿using Corpus.Application.Commands;
 
-namespace Corpus.Cli;
+namespace Corpus.Application;
 
 public interface ICommandParser
 {

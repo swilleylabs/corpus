@@ -12,8 +12,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Corpus.Core\Corpus.Core.csproj" />
-      <ProjectReference Include="..\Corpus.Engine.Lucene\Corpus.Engine.Lucene.csproj" />
+      <ProjectReference Include="..\Corpus.Application\Corpus.Application.csproj" />
     </ItemGroup>
 
 </Project>
