@@ -1,3 +1,4 @@
+using Corpus.Core;
 using Corpus.WebUI.Components;
 using Corpus.WebUI.Services;
 
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddTransient<ICorpusInitializer, CorpusInitializer>();
 builder.Services.AddHostedService<DataProcessingService>();
 
 var app = builder.Build();

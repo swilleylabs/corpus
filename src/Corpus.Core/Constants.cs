@@ -1,4 +1,4 @@
-﻿namespace Corpus.Cli;
+﻿namespace Corpus.Core;
 
 public static class Constants
 {

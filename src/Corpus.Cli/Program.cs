@@ -8,7 +8,7 @@ var markdownParser = new MarkdownParser();
 
 var commands = new List<ICommand>
 {
-    new InitCommand(),
+    new InitCommand(new CorpusInitializer()),
     new IndexCommand(engine, markdownParser),
     new SearchCommand(engine),
     new OpenCommand()

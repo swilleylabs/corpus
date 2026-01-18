@@ -1,6 +1,8 @@
-﻿namespace Corpus.Cli.Commands;
+﻿using Corpus.Core;
 
-public class InitCommand : ICommand
+namespace Corpus.Cli.Commands;
+
+public class InitCommand(ICorpusInitializer initializer) : ICommand
 {
     public bool Use(string command)
     {
@@ -13,19 +15,15 @@ public class InitCommand : ICommand
         {
             var root = Directory.GetCurrentDirectory();
             var corpusDir = Path.Combine(root, Constants.CorpusDirName);
-            var indexDir = Path.Combine(corpusDir, Constants.IndexDirName);
-            var cacheDir = Path.Combine(corpusDir, Constants.CacheDirName);
             var configPath = Path.Combine(corpusDir, Constants.ConfigFileName);
 
-            if (Directory.Exists(corpusDir))
+            if (initializer.IsInitialized(corpusDir))
             {
                 Console.Error.WriteLine("Corpus already initialized (.corpus directory exists).");
-                return 4;
+                return 4; 
             }
 
-            Directory.CreateDirectory(corpusDir);
-            Directory.CreateDirectory(indexDir);
-            Directory.CreateDirectory(cacheDir);
+            initializer.Initialize(corpusDir);
 
             var toml = GenerateDefaultConfig();
             File.WriteAllText(configPath, toml);
