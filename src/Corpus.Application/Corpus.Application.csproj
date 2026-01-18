@@ -4,6 +4,14 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <PackageId>SwilleyLabs.Corpus.Application</PackageId>
+        <AssemblyName>Corpus.Application</AssemblyName>
+        <RootNamespace>Corpus.Application</RootNamespace>
+        <Authors>Robert Swilley</Authors>
+        <Description>Application-level services and orchestration for Corpus, implementing use cases that coordinate domain logic, indexing, and persistence without UI or infrastructure concerns.</Description>
+        <PackageProjectUrl>https://github.com/rswilley/corpus</PackageProjectUrl>
+        <PackageLicenseUrl>https://github.com/rswilley/corpus?tab=MIT-1-ov-file</PackageLicenseUrl>
+        <PackageTags>knowledge-base;notes;search;lucene;local-first;ddd;clean-architecture</PackageTags>
     </PropertyGroup>
 
     <ItemGroup>
