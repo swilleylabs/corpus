@@ -16,7 +16,8 @@ public class Application
             new InitCommand(new CorpusInitializer()),
             new IndexCommand(engine, markdownParser),
             new SearchCommand(engine),
-            new OpenCommand()
+            new OpenCommand(),
+            new NewCommand(markdownParser)
         };
 
         var commandParser = new CommandParser(commands);

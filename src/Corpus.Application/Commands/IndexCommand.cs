@@ -33,8 +33,8 @@ public class IndexCommand(
             foreach (var filePath in markdownFiles)
             {
                 var markdown = File.ReadAllText(filePath);
-                var content = new CorpusDocumentContent(markdown, markdownParser);
-                var document = new CorpusDocument(filePath, content);
+                var content = new NoteContent(markdown, markdownParser);
+                var document = new Note(filePath, content);
                 engine.Index(document, indexDir);
             }
 

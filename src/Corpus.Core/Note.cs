@@ -2,32 +2,39 @@
 
 namespace Corpus.Core;
 
-public class CorpusDocument(string filePath, CorpusDocumentContent content)
+public class Note(string filePath, NoteContent content)
 {
     public string FilePath { get; } = filePath;
     public string Id { get; } = content.FrontMatter.PermanentId;
     public string Title { get; } = content.GetTitle();
-    public CorpusDocumentContent Content => content;
+    public NoteContent Content => content;
 }
 
-public record CorpusDocumentContent
+public record NoteContent
 {
-    public PageMeta FrontMatter { get; }
+    public NoteMeta FrontMatter { get; }
     public string Value { get; }
     public string MarkdownBody { get; }
 
-    public CorpusDocumentContent(string? markdown, IMarkdownParser markdownParser)
+    public NoteContent(NoteMeta meta, string markdownBody, IMarkdownParser markdownParser)
+    {
+        FrontMatter = meta;
+        Value = markdownParser.Serialize(meta, markdownBody);
+        MarkdownBody = markdownBody;
+    }
+
+    public NoteContent(string? markdown, IMarkdownParser markdownParser)
     {
         Value = markdown ?? string.Empty;
         if (string.IsNullOrWhiteSpace(Value))
         {
-            FrontMatter = new PageMeta();
+            FrontMatter = new NoteMeta();
             _html = string.Empty;
             MarkdownBody = string.Empty;
         }
         else
         {
-            var parsed = markdownParser.Deserialize<PageMeta>(Value);
+            var parsed = markdownParser.Deserialize<NoteMeta>(Value);
             FrontMatter = parsed.meta;
             _html = parsed.html;
             MarkdownBody = parsed.markdownBody;
@@ -126,18 +133,12 @@ public record CorpusDocumentContent
     }
 }
 
-public class PageMeta
+public class NoteMeta
 {
     public string PermanentId { get; set; } = Guid.NewGuid().ToString();
-    public string? Type { get; set; }
-
-    public string? Category { get; set; }
-
-    public List<string>? Tags { get; set; }
-    public bool? Pinned { get; set; }
-
-    public DateTime? CreatedAt { get; set; }
-    public DateTime? UpdatedAt { get; set; }
-
+    public string Type { get; set; } = "note";
+    public List<string> Tags { get; set; } = ["untagged"];
+    public bool Pinned { get; set; } = false;
+    public DateTime? CreatedAt { get; set; } = null;
     public Dictionary<string, object>? Extra { get; set; }
 }
