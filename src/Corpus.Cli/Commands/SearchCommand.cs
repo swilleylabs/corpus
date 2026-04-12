@@ -27,23 +27,20 @@ public class SearchCommand(ICorpusEngine engine) : ICommand
 
         try
         {
-            var root = Directory.GetCurrentDirectory();
-            var corpusDir = Path.Combine(root, Constants.CorpusDirName);
-
-            if (!Directory.Exists(corpusDir))
+            var findResult = CorpusPathFinder.FindCorpusRoot(Directory.GetCurrentDirectory());
+            if (findResult is null)
             {
                 Console.Error.WriteLine("No .corpus directory found. Run `corpus init` first.");
                 return 3;
             }
 
-            var indexDirPath = Path.Combine(corpusDir, Constants.IndexDirName);
-            if (!Directory.Exists(indexDirPath))
+            if (!Directory.Exists(findResult.IndexDir.Path))
             {
-                Console.Error.WriteLine("No index found. Run `corpus index` first.");
+                Console.Error.WriteLine($"No index found. Run `corpus index` first.");
                 return 6;
             }
 
-            var results = engine.Search(new SearchQuery(query), indexDirPath);
+            var results = engine.Search(new SearchQuery(query), findResult.IndexDir.Path);
             if (results.Count == 0)
             {
                 Console.WriteLine("No matches.");
@@ -62,7 +59,7 @@ public class SearchCommand(ICorpusEngine engine) : ICommand
                 Console.WriteLine($"[{i + 1}] {r.Path} (score: {r.Score})");
             }
             
-            var lastSearchPath = Path.Combine(corpusDir, Constants.CacheDirName, "last_search.txt");
+            var lastSearchPath = Path.Combine(findResult.CacheDir.Path, "last_search.txt");
             File.WriteAllLines(lastSearchPath, ordered.Select(r => r.Path));
 
             return 0;

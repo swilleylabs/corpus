@@ -15,32 +15,29 @@ public class IndexCommand(
     {
         try
         {
-            var root = Directory.GetCurrentDirectory();
-            var corpusDir = Path.Combine(root, Constants.CorpusDirName);
-
-            if (!Directory.Exists(corpusDir))
+            var findResult = CorpusPathFinder.FindCorpusRoot(Directory.GetCurrentDirectory());
+            if (findResult is null)
             {
                 Console.Error.WriteLine("No .corpus directory found. Run `corpus init` first.");
                 return 3;
             }
 
-            var indexDir = Path.Combine(corpusDir, Constants.IndexDirName);
             // idempotent - improve later
-            Directory.Delete(indexDir, true);
-            Directory.CreateDirectory(indexDir);
+            Directory.Delete(findResult.IndexDir.Path, true);
+            Directory.CreateDirectory(findResult.IndexDir.Path);
             
-            var markdownFiles = FindMarkdownFiles(root);
+            var markdownFiles = FindMarkdownFiles(findResult.Root);
             foreach (var filePath in markdownFiles)
             {
                 var markdown = File.ReadAllText(filePath);
                 var content = new CorpusDocumentContent(markdown, markdownParser);
                 var document = new CorpusDocument(filePath, content);
-                engine.Index(document, indexDir);
+                engine.Index(document, findResult.IndexDir.Path);
             }
 
             Console.WriteLine("Indexed corpus");
             Console.WriteLine($"  files: {markdownFiles.Count}");
-            Console.WriteLine($"  index: {indexDir}");
+            Console.WriteLine($"  index: {findResult.IndexDir.Path}");
 
             return 0;
         }

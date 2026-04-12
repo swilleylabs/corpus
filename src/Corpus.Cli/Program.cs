@@ -11,7 +11,8 @@ var commands = new List<ICommand>
     new InitCommand(new CorpusInitializer()),
     new IndexCommand(engine, markdownParser),
     new SearchCommand(engine),
-    new OpenCommand()
+    new OpenCommand(),
+    new NewCommand(engine, markdownParser),
 };
 
 var commandParser = new CommandParser(commands);

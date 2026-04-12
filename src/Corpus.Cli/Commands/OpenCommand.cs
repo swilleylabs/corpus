@@ -26,16 +26,14 @@ public class OpenCommand : ICommand
 
         try
         {
-            var root = Directory.GetCurrentDirectory();
-            var corpusDir = Path.Combine(root, Constants.CorpusDirName);
-            var indexDir = Path.Combine(corpusDir, Constants.CacheDirName);
-            var lastSearchPath = Path.Combine(indexDir, "last_search.txt");
-
-            if (!Directory.Exists(corpusDir))
+            var findResult = CorpusPathFinder.FindCorpusRoot(Directory.GetCurrentDirectory());
+            if (findResult is null)
             {
-                Console.Error.WriteLine("No .corpus directory found. Run `corpus init` first.");
+                Console.Error.WriteLine("No .corpus directory found.. Run `corpus init` first.");
                 return 3;
             }
+            
+            var lastSearchPath = Path.Combine(findResult.CacheDir.Path, "last_search.txt");
 
             if (!File.Exists(lastSearchPath))
             {
@@ -54,7 +52,7 @@ public class OpenCommand : ICommand
             }
 
             var relPath = results[index - 1];
-            var fullPath = Path.Combine(root, relPath);
+            var fullPath = Path.Combine(findResult.Root, relPath);
 
             if (!File.Exists(fullPath))
             {
@@ -62,7 +60,7 @@ public class OpenCommand : ICommand
                 return 8;
             }
 
-            var editor = ReadDefaultEditor(Path.Combine(corpusDir, Constants.ConfigFileName));
+            var editor = ReadDefaultEditor(Path.Combine(findResult.CorpusDir.Path, Constants.ConfigFileName));
             if (string.IsNullOrWhiteSpace(editor))
             {
                 Console.Error.WriteLine("No default_editor configured in .corpus/config.toml");
@@ -115,9 +113,9 @@ public class OpenCommand : ICommand
         {
             FileName = editor,
             Arguments = $"\"{filePath}\"",
-            UseShellExecute = false
+            UseShellExecute = true
         };
-
+        
         System.Diagnostics.Process.Start(psi);
     }
 }

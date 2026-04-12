@@ -12,7 +12,7 @@ public class CorpusDocument(string filePath, CorpusDocumentContent content)
 
 public record CorpusDocumentContent
 {
-    public PageMeta FrontMatter { get; }
+    public DocumentMeta FrontMatter { get; }
     public string Value { get; }
     public string MarkdownBody { get; }
 
@@ -21,13 +21,13 @@ public record CorpusDocumentContent
         Value = markdown ?? string.Empty;
         if (string.IsNullOrWhiteSpace(Value))
         {
-            FrontMatter = new PageMeta();
+            FrontMatter = new DocumentMeta();
             _html = string.Empty;
             MarkdownBody = string.Empty;
         }
         else
         {
-            var parsed = markdownParser.Deserialize<PageMeta>(Value);
+            var parsed = markdownParser.Deserialize<DocumentMeta>(Value);
             FrontMatter = parsed.meta;
             _html = parsed.html;
             MarkdownBody = parsed.markdownBody;
@@ -126,18 +126,12 @@ public record CorpusDocumentContent
     }
 }
 
-public class PageMeta
+public class DocumentMeta
 {
     public string PermanentId { get; set; } = Guid.NewGuid().ToString();
-    public string? Type { get; set; }
-
-    public string? Category { get; set; }
-
-    public List<string>? Tags { get; set; }
-    public bool? Pinned { get; set; }
-
-    public DateTime? CreatedAt { get; set; }
-    public DateTime? UpdatedAt { get; set; }
-
-    public Dictionary<string, object>? Extra { get; set; }
+    public string Type { get; init; } = "default";
+    public List<string> Tags { get; set; } = [];
+    public bool Pinned { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
+    public Dictionary<string, object> Extra { get; set; } = new();
 }
