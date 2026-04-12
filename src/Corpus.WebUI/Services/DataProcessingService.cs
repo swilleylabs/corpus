@@ -7,8 +7,9 @@ public class DataProcessingService : BackgroundService
     private readonly ICorpusInitializer _initializer;
     private readonly ILogger<DataProcessingService> _logger;
     private readonly IConfiguration _configuration;
+    private readonly Dictionary<string, DateTime> _fileTimestamps = new();
+    
     private FileSystemWatcher? _watcher;
-    private Dictionary<string, DateTime> _fileTimestamps = new();
     
     public DataProcessingService(
         ICorpusInitializer initializer,

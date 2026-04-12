@@ -64,4 +64,8 @@
         <PackageReference Include="MudBlazor" Version="9.3.0" />
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\Corpus.Application\Corpus.Application.csproj" />
+    </ItemGroup>
+
 </Project>

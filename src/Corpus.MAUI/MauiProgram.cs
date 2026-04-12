@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using Corpus.Application;
+using Microsoft.Extensions.Logging;
 using MudBlazor.Services;
 
 namespace Corpus.MAUI;
@@ -14,6 +15,7 @@ public static class MauiProgram
 
         builder.Services.AddMauiBlazorWebView();
         builder.Services.AddMudServices();
+        builder.Services.AddHostedService<FileWatcherService>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();
