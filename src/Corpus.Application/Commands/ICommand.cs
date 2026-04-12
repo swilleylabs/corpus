@@ -1,4 +1,4 @@
-﻿namespace Corpus.Cli.Commands;
+﻿namespace Corpus.Application.Commands;
 
 public interface ICommand
 {

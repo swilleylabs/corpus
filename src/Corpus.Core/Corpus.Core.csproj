@@ -4,6 +4,14 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <PackageId>SwilleyLabs.Corpus.Core</PackageId>
+        <AssemblyName>Corpus.Core</AssemblyName>
+        <RootNamespace>Corpus.Core</RootNamespace>
+        <Authors>Robert Swilley</Authors>
+        <Description>Corpus.Core contains the foundational domain types and abstractions for Corpus — a local-first knowledge system built around atomic notes, bidirectional links, and rebuildable indexes.</Description>
+        <PackageProjectUrl>https://github.com/rswilley/corpus</PackageProjectUrl>
+        <PackageLicenseUrl>https://github.com/rswilley/corpus?tab=MIT-1-ov-file</PackageLicenseUrl>
+        <PackageTags>knowledge-base;notes;search;lucene;local-first;ddd;clean-architecture</PackageTags>
     </PropertyGroup>
 
     <ItemGroup>

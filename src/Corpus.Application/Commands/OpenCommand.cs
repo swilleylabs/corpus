@@ -1,6 +1,6 @@
 ﻿using Corpus.Core;
 
-namespace Corpus.Cli.Commands;
+namespace Corpus.Application.Commands;
 
 public class OpenCommand : ICommand
 {

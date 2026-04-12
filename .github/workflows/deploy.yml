@@ -1,0 +1,37 @@
+name: Main Deploy
+
+on:
+  release:
+    types:
+      - published
+
+jobs:
+  publish_nuget:
+    name: Build and Push to Nuget
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build all projects
+      run: dotnet build -c Release --no-restore
+
+    - name: Pack Corpus.Core
+      run: dotnet pack src/Corpus.Core/Corpus.Core.csproj -c Release --no-build -o ./nupkg
+
+    - name: Pack Corpus.Engine.Lucene
+      run: dotnet pack src/Corpus.Engine.Lucene/Corpus.Engine.Lucene.csproj -c Release --no-build -o ./nupkg
+
+    - name: Pack Corpus.Application
+      run: dotnet pack src/Corpus.Application/Corpus.Application.csproj -c Release --no-build -o ./nupkg
+
+    - name: Push all packages to NuGet
+      run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
