@@ -15,7 +15,7 @@ public class LuceneEngine : ICorpusEngine
 {
     private readonly LuceneVersion _luceneVersion = LuceneVersion.LUCENE_48;
     
-    public void Index(Note document, string indexPath)
+    public void Index(CorpusDocument document, string indexPath)
     {
         using LuceneDirectory indexDir = FSDirectory.Open(indexPath);
         using var writer = new IndexWriter(indexDir, GetIndexWriterConfig().config);
