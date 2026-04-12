@@ -1,0 +1,45 @@
+﻿<MudNavMenu>
+    <MudNavLink Href="/" Match="NavLinkMatch.All">Dashboard</MudNavLink>
+    <MudNavLink Href="/servers" Match="NavLinkMatch.Prefix">Servers</MudNavLink>
+    <MudNavGroup Title="Settings" Expanded="true">
+        <MudNavLink Href="/users"  Match="NavLinkMatch.Prefix">Users</MudNavLink>
+        <MudNavLink Href="/security"  Match="NavLinkMatch.Prefix">Security</MudNavLink>
+    </MudNavGroup>
+    <MudNavLink Href="/about"  Match="NavLinkMatch.Prefix">About</MudNavLink>
+</MudNavMenu>
+
+<MudPaper Class="left-sidebar" Elevation="0" Square="true">
+    <MudStack Spacing="4">
+        <MudText Typo="Typo.subtitle1" Class="font-weight-bold">Corpus</MudText>
+        <MudDivider />
+        
+        <div>
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Recent</MudText>
+            <MudNavMenu Dense="true" Class="mud-width-full">
+                <MudNavLink>• Today</MudNavLink>
+                <MudNavLink>• Azure EH</MudNavLink>
+                <MudNavLink>• Lucene</MudNavLink>
+                <MudNavLink>• OCR ideas</MudNavLink>
+            </MudNavMenu>
+        </div>
+        
+        <div>
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Tags</MudText>
+            <MudNavMenu Dense="true" Class="mud-width-full">
+                <MudNavLink>• #orleans</MudNavLink>
+                <MudNavLink>• #azure</MudNavLink>
+                <MudNavLink>• #search</MudNavLink>
+                <MudNavLink>• #d2r</MudNavLink>
+            </MudNavMenu>
+        </div>
+        
+        <div>
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Collections</MudText>
+            <MudNavMenu Dense="true" Class="mud-width-full">
+                <MudNavLink>• Daily Notes</MudNavLink>
+                <MudNavLink>• Architecture</MudNavLink>
+                <MudNavLink>• Work Log</MudNavLink>
+            </MudNavMenu>
+        </div>
+    </MudStack>
+</MudPaper>

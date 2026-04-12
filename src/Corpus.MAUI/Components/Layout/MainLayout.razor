@@ -1,0 +1,46 @@
+﻿@inherits LayoutComponentBase
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout Class="corpus-app">
+    <MudAppBar Elevation="1">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@((e) => DrawerToggle())" />
+        <MudText Typo="Typo.h5" Class="ml-3">Application</MudText>
+        <MudSpacer />
+        <MudIconButton Icon="@Icons.Material.Filled.MoreVert" Color="Color.Inherit" Edge="Edge.End" />
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="2">
+        <NavMenu/>
+    </MudDrawer>
+    
+    <MudMainContent Class="main-content">
+        @Body
+    </MudMainContent>
+
+    <MudAppBar Bottom="true"
+               Elevation="0"
+               Dense="true"
+               Class="status-bar">
+        <MudText Typo="Typo.caption">Status: 12,481 notes indexed</MudText>
+        <MudText Typo="Typo.caption" Class="mx-2">|</MudText>
+        <MudText Typo="Typo.caption">Lucene ready</MudText>
+        <MudText Typo="Typo.caption" Class="mx-2">|</MudText>
+        <MudText Typo="Typo.caption">Last scan 14s ago</MudText>
+        <MudText Typo="Typo.caption" Class="mx-2">|</MudText>
+        <MudText Typo="Typo.caption">/notes local-first</MudText>
+    </MudAppBar>
+</MudLayout>
+
+@code {
+    string? _searchText;
+    bool _drawerOpen = true;
+
+    void DrawerToggle()
+    {
+        _drawerOpen = !_drawerOpen;
+    }
+}

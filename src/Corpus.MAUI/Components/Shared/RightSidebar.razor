@@ -1,0 +1,47 @@
+﻿<MudPaper Class="right-sidebar" Elevation="0" Square="true">
+    <MudStack Spacing="4">
+        <div>
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Backlinks</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">12 references</MudText>
+            <MudStack Spacing="2">
+                <div>
+                    <MudLink Href="#" Typo="Typo.body2">• Event Processing</MudLink>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-4" Style="font-style: italic;">
+                        "...see [[Grain Cache]]"
+                    </MudText>
+                </div>
+                <div>
+                    <MudLink Href="#" Typo="Typo.body2">• Owner Read Model</MudLink>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="ml-4" Style="font-style: italic;">
+                        "...same approach as..."
+                    </MudText>
+                </div>
+            </MudStack>
+        </div>
+        
+        <MudDivider />
+        
+        <div>
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Related Notes</MudText>
+            <MudNavMenu Dense="true" Class="mud-width-full">
+                <MudNavLink>• DB Thundering Herd</MudNavLink>
+                <MudNavLink>• Activation Surges</MudNavLink>
+                <MudNavLink>• Hydration Workers</MudNavLink>
+            </MudNavMenu>
+        </div>
+        
+        <MudDivider />
+        
+        <div>
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Outgoing Links</MudText>
+            <MudNavMenu Dense="true" Class="mud-width-full">
+                <MudNavLink>• Bulkhead Pattern</MudNavLink>
+                <MudNavLink>• Read Model Strategy</MudNavLink>
+            </MudNavMenu>
+        </div>
+    </MudStack>
+</MudPaper>
+
+@code {
+    
+}

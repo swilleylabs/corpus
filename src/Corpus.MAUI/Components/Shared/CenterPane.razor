@@ -1,0 +1,43 @@
+﻿<MudPaper Class="center-pane" Elevation="0" Square="true">
+    <MudStack Spacing="3">
+        <div>
+            <MudText Typo="Typo.h4" Class="mb-3">Orleans Grain Caching Strategy</MudText>
+            <MudStack Row="true" Spacing="2" Class="mb-2">
+                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">#orleans</MudChip>
+                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">#caching</MudChip>
+                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">#architecture</MudChip>
+            </MudStack>
+            <MudStack Row="true" Spacing="3">
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="font-family-monospace">
+                    src/notes/orleans/grain-cache.md
+                </MudText>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                    Last indexed: 2026-04-11
+                </MudText>
+            </MudStack>
+        </div>
+        
+        <MudDivider />
+        
+        <div>
+            <MudText Typo="Typo.body1" Class="mb-4">
+                Grains should cache external lookups to avoid repeated database access during activation spikes...
+            </MudText>
+            
+            <MudPaper Class="pa-4 mb-4" Outlined="true">
+                <MudText Typo="Typo.body2" Class="font-family-monospace">
+                    <pre style="margin: 0;">// Code block rendered here</pre>
+                </MudText>
+            </MudPaper>
+            
+            <MudStack Spacing="2">
+                <MudLink Href="#" Typo="Typo.body2">[[Bulkhead Pattern]]</MudLink>
+                <MudLink Href="#" Typo="Typo.body2">[[Read Model Strategy]]</MudLink>
+            </MudStack>
+        </div>
+    </MudStack>
+</MudPaper>
+
+@code {
+    
+}
