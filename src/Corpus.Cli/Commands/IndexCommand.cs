@@ -1,4 +1,5 @@
-﻿using Corpus.Core;
+﻿using System.Diagnostics;
+using Corpus.Core;
 
 namespace Corpus.Cli.Commands;
 
@@ -23,19 +24,21 @@ public class IndexCommand(
             }
 
             // idempotent - improve later
+            var stopwatch = Stopwatch.StartNew();
             Directory.Delete(findResult.IndexDir.Path, true);
             Directory.CreateDirectory(findResult.IndexDir.Path);
-            
+
             var markdownFiles = FindMarkdownFiles(findResult.Root);
             foreach (var filePath in markdownFiles)
             {
-                var markdown = File.ReadAllText(filePath);
+                var fullPath = Path.Combine(findResult.Root, filePath);
+                var markdown = File.ReadAllText(fullPath);
                 var content = new CorpusDocumentContent(markdown, markdownParser);
                 var document = new CorpusDocument(filePath, content);
                 engine.Index(document, findResult.IndexDir.Path);
             }
 
-            Console.WriteLine("Indexed corpus");
+            Console.WriteLine($"Indexed corpus in {stopwatch.ElapsedMilliseconds}ms");
             Console.WriteLine($"  files: {markdownFiles.Count}");
             Console.WriteLine($"  index: {findResult.IndexDir.Path}");
 
