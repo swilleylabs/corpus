@@ -13,6 +13,7 @@ var commands = new List<ICommand>
     new SearchCommand(engine),
     new OpenCommand(),
     new NewCommand(engine, markdownParser),
+    new WatchCommand()
 };
 
 var commandParser = new CommandParser(commands);

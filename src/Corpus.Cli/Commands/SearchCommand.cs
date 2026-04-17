@@ -18,7 +18,7 @@ public class SearchCommand(ICorpusEngine engine) : ICommand
             return 2;
         }
 
-        var query = string.Join(" ", args).Trim();
+        var query = string.Join(" ", args[1..]).Trim();
         if (string.IsNullOrWhiteSpace(query))
         {
             Console.Error.WriteLine("Query is empty.");
@@ -51,14 +51,21 @@ public class SearchCommand(ICorpusEngine engine) : ICommand
             var ordered = results
                 .OrderByDescending(r => r.Score)
                 .ThenBy(r => r.Path, StringComparer.OrdinalIgnoreCase)
+                .Take(5)
                 .ToList();
 
             for (int i = 0; i < ordered.Count; i++)
             {
                 var r = ordered[i];
-                Console.WriteLine($"[{i + 1}] {r.Path} (score: {r.Score})");
+                Console.WriteLine($"[{i + 1}] {r.Title}  ({r.Score:F2})");
+                Console.WriteLine($"    {r.Path}");
+                Console.WriteLine($"    {FormatSnippetForConsole(r.Snippet)}");
+                Console.WriteLine();
             }
-            
+
+            Console.WriteLine($"─── {ordered.Count} result(s) — use `corpus open <n>` to open ───");
+
+
             var lastSearchPath = Path.Combine(findResult.CacheDir.Path, "last_search.txt");
             File.WriteAllLines(lastSearchPath, ordered.Select(r => r.Path));
 
@@ -74,5 +81,20 @@ public class SearchCommand(ICorpusEngine engine) : ICommand
             Console.Error.WriteLine($"Search failed: {ex.Message}");
             return 1;
         }
+    }
+
+    private static string FormatSnippetForConsole(string snippet)
+    {
+        if (string.IsNullOrWhiteSpace(snippet)) return "(no preview)";
+
+        // Convert HTML highlight tags to plain markers for CLI
+        snippet = snippet.Replace("<b>", "[").Replace("</b>", "]");
+
+        // Collapse newlines/tabs/multiple spaces
+        snippet = System.Text.RegularExpressions.Regex.Replace(snippet, @"\s+", " ").Trim();
+
+        // Keep it short for readability
+        const int max = 140;
+        return snippet.Length > max ? snippet[..max] + "..." : snippet;
     }
 }

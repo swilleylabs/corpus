@@ -4,11 +4,12 @@ namespace Corpus.Engine.Lucene;
 
 public class SearchItem
 {
-    public required string FilePath { get; set; }
-    public string Title { get; set; } = "";
-    public string Body { get; set; } = "";
-    public List<string> Tags { get; set; } = [];
-    
+    public required string FilePath { get; init; }
+    public string Title { get; init; } = "";
+    public List<string> Headings { get; init; } = [];
+    public string Body { get; init; } = "";
+    public List<string> Tags { get; init; } = [];
+
     public Document ToDocument()
     {
         var doc = new Document
@@ -18,6 +19,11 @@ public class SearchItem
             new TextField(nameof(Body), Body, Field.Store.YES)
         };
 
+        foreach (var heading in Headings)
+        {
+            doc.Fields.Add(new StringField(nameof(Headings), heading, Field.Store.YES));
+        }
+
         foreach (var tag in Tags)
         {
             doc.Fields.Add(new StringField(nameof(Tags), tag, Field.Store.YES));
@@ -25,9 +31,15 @@ public class SearchItem
 
         return doc;
     }
-    
+
     public static SearchItem From(Document document)
     {
+        var headings = new List<string>();
+        foreach (var field in document.Fields.Where(f => f.Name == nameof(Headings)))
+        {
+            headings.Add(field.GetStringValue());
+        }
+
         var tags = new List<string>();
         foreach (var field in document.Fields.Where(f => f.Name == nameof(Tags)))
         {
@@ -38,6 +50,7 @@ public class SearchItem
         {
             FilePath = document.Get(nameof(FilePath)),
             Title = document.Get(nameof(Title)),
+            Headings = headings,
             Tags = tags,
             Body = document.Get(nameof(Body))
         };

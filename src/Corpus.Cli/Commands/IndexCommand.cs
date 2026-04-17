@@ -24,6 +24,8 @@ public class IndexCommand(
             }
 
             // idempotent - improve later
+            Console.WriteLine($"Rebuilding corpus in {findResult.Root}");
+
             var stopwatch = Stopwatch.StartNew();
             Directory.Delete(findResult.IndexDir.Path, true);
             Directory.CreateDirectory(findResult.IndexDir.Path);
