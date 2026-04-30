@@ -1,8 +1,11 @@
 ﻿using Corpus.Core;
+using Corpus.Core.IO;
 
 namespace Corpus.Cli.Commands;
 
-public class OpenCommand : ICommand
+public class OpenCommand(
+    IConsole console,
+    IFileSystem fileSystem) : ICommand
 {
     public bool Use(string command)
     {
@@ -13,31 +16,31 @@ public class OpenCommand : ICommand
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Missing argument.");
-            Console.Error.WriteLine("Usage: corpus open <number>");
+            console.WriteLineError("Missing argument.");
+            console.WriteLineError("Usage: corpus open <number>");
             return 2;
         }
 
         if (!int.TryParse(args[1], out var index) || index <= 0)
         {
-            Console.Error.WriteLine("Invalid index. Must be a positive number.");
+            console.WriteLineError("Invalid index. Must be a positive number.");
             return 2;
         }
 
         try
         {
-            var findResult = CorpusPathFinder.FindCorpusRoot(Directory.GetCurrentDirectory());
+            var findResult = fileSystem.FindCorpusRoot(Directory.GetCurrentDirectory());
             if (findResult is null)
             {
-                Console.Error.WriteLine("No .corpus directory found.. Run `corpus init` first.");
+                console.WriteLineError("No .corpus directory found.. Run `corpus init` first.");
                 return 3;
             }
-            
+
             var lastSearchPath = Path.Combine(findResult.CacheDir.Path, "last_search.txt");
 
             if (!File.Exists(lastSearchPath))
             {
-                Console.Error.WriteLine("No previous search found. Run `corpus search` first.");
+                console.WriteLineError("No previous search found. Run `corpus search` first.");
                 return 6;
             }
 
@@ -47,7 +50,7 @@ public class OpenCommand : ICommand
 
             if (index > results.Count)
             {
-                Console.Error.WriteLine($"Index out of range. Last search had {results.Count} result(s).");
+                console.WriteLineError($"Index out of range. Last search had {results.Count} result(s).");
                 return 7;
             }
 
@@ -56,14 +59,14 @@ public class OpenCommand : ICommand
 
             if (!File.Exists(fullPath))
             {
-                Console.Error.WriteLine($"File no longer exists: {relPath}");
+                console.WriteLineError($"File no longer exists: {relPath}");
                 return 8;
             }
 
             var editor = ReadDefaultEditor(Path.Combine(findResult.CorpusDir.Path, Constants.ConfigFileName));
             if (string.IsNullOrWhiteSpace(editor))
             {
-                Console.Error.WriteLine("No default_editor configured in .corpus/config.toml");
+                console.WriteLineError("No default_editor configured in .corpus/config.toml");
                 return 9;
             }
 
@@ -72,16 +75,16 @@ public class OpenCommand : ICommand
         }
         catch (UnauthorizedAccessException ex)
         {
-            Console.Error.WriteLine($"Permission denied: {ex.Message}");
+            console.WriteLineError($"Permission denied: {ex.Message}");
             return 5;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Open failed: {ex.Message}");
+            console.WriteLineError($"Open failed: {ex.Message}");
             return 1;
         }
     }
-    
+
     private static string? ReadDefaultEditor(string configPath)
     {
         if (!File.Exists(configPath))
@@ -106,7 +109,7 @@ public class OpenCommand : ICommand
 
         return null;
     }
-    
+
     private static void StartEditor(string editor, string filePath)
     {
         var psi = new System.Diagnostics.ProcessStartInfo
@@ -115,7 +118,7 @@ public class OpenCommand : ICommand
             Arguments = $"\"{filePath}\"",
             UseShellExecute = true
         };
-        
+
         System.Diagnostics.Process.Start(psi);
     }
 }

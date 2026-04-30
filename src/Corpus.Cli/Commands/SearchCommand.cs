@@ -1,8 +1,12 @@
 ﻿using Corpus.Core;
+using Corpus.Core.IO;
 
 namespace Corpus.Cli.Commands;
 
-public class SearchCommand(ICorpusEngine engine) : ICommand
+public class SearchCommand(
+    IConsole console,
+    IFileSystem fileSystem,
+    ICorpusEngine engine) : ICommand
 {
     public bool Use(string command)
     {
@@ -13,37 +17,37 @@ public class SearchCommand(ICorpusEngine engine) : ICommand
     {
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("Missing query.");
-            Console.Error.WriteLine("Usage: corpus search \"query\"");
+            console.WriteLineError("Missing query.");
+            console.WriteLineError("Usage: corpus search \"query\"");
             return 2;
         }
 
         var query = string.Join(" ", args[1..]).Trim();
         if (string.IsNullOrWhiteSpace(query))
         {
-            Console.Error.WriteLine("Query is empty.");
+            console.WriteLineError("Query is empty.");
             return 2;
         }
 
         try
         {
-            var findResult = CorpusPathFinder.FindCorpusRoot(Directory.GetCurrentDirectory());
+            var findResult = fileSystem.FindCorpusRoot(Directory.GetCurrentDirectory());
             if (findResult is null)
             {
-                Console.Error.WriteLine("No .corpus directory found. Run `corpus init` first.");
+                console.WriteLineError("No .corpus directory found. Run `corpus init` first.");
                 return 3;
             }
 
             if (!Directory.Exists(findResult.IndexDir.Path))
             {
-                Console.Error.WriteLine($"No index found. Run `corpus index` first.");
+                console.WriteLineError($"No index found. Run `corpus index` first.");
                 return 6;
             }
 
             var results = engine.Search(new SearchQuery(query), findResult.IndexDir.Path);
             if (results.Count == 0)
             {
-                Console.WriteLine("No matches.");
+                console.WriteLine("No matches.");
                 return 0;
             }
 
@@ -57,13 +61,13 @@ public class SearchCommand(ICorpusEngine engine) : ICommand
             for (int i = 0; i < ordered.Count; i++)
             {
                 var r = ordered[i];
-                Console.WriteLine($"[{i + 1}] {r.Title}  ({r.Score:F2})");
-                Console.WriteLine($"    {r.Path}");
-                Console.WriteLine($"    {FormatSnippetForConsole(r.Snippet)}");
-                Console.WriteLine();
+                console.WriteLine($"[{i + 1}] {r.Title}  ({r.Score:F2})");
+                console.WriteLine($"    {r.Path}");
+                console.WriteLine($"    {FormatSnippetForConsole(r.Snippet)}");
+                console.WriteLine("");
             }
 
-            Console.WriteLine($"─── {ordered.Count} result(s) — use `corpus open <n>` to open ───");
+            console.WriteLine($"─── {ordered.Count} result(s) — use `corpus open <n>` to open ───");
 
 
             var lastSearchPath = Path.Combine(findResult.CacheDir.Path, "last_search.txt");
@@ -73,12 +77,12 @@ public class SearchCommand(ICorpusEngine engine) : ICommand
         }
         catch (UnauthorizedAccessException ex)
         {
-            Console.Error.WriteLine($"Permission denied: {ex.Message}");
+            console.WriteLineError($"Permission denied: {ex.Message}");
             return 5;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Search failed: {ex.Message}");
+            console.WriteLineError($"Search failed: {ex.Message}");
             return 1;
         }
     }

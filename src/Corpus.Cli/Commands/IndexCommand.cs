@@ -1,9 +1,12 @@
 ﻿using System.Diagnostics;
 using Corpus.Core;
+using Corpus.Core.IO;
 
 namespace Corpus.Cli.Commands;
 
 public class IndexCommand(
+    IConsole console,
+    IFileSystem fileSystem,
     ICorpusEngine engine,
     IMarkdownParser markdownParser) : ICommand
 {
@@ -16,59 +19,59 @@ public class IndexCommand(
     {
         try
         {
-            var findResult = CorpusPathFinder.FindCorpusRoot(Directory.GetCurrentDirectory());
+            var findResult = fileSystem.FindCorpusRoot(fileSystem.GetCurrentDirectory());
             if (findResult is null)
             {
-                Console.Error.WriteLine("No .corpus directory found. Run `corpus init` first.");
+                console.WriteLineError("No .corpus directory found. Run `corpus init` first.");
                 return 3;
             }
 
             // idempotent - improve later
-            Console.WriteLine($"Rebuilding corpus in {findResult.Root}");
+            console.WriteLine($"Rebuilding corpus in {findResult.Root}");
 
             var stopwatch = Stopwatch.StartNew();
-            Directory.Delete(findResult.IndexDir.Path, true);
-            Directory.CreateDirectory(findResult.IndexDir.Path);
+            fileSystem.DeleteDirectory(findResult.IndexDir.Path, true);
+            fileSystem.CreateDirectory(findResult.IndexDir.Path);
 
             var markdownFiles = FindMarkdownFiles(findResult.Root);
             foreach (var filePath in markdownFiles)
             {
-                var fullPath = Path.Combine(findResult.Root, filePath);
-                var markdown = File.ReadAllText(fullPath);
+                var fullPath = fileSystem.PathCombine(findResult.Root, filePath);
+                var markdown = fileSystem.ReadAllText(fullPath);
                 var content = new CorpusDocumentContent(markdown, markdownParser);
                 var document = new CorpusDocument(filePath, content);
                 engine.Index(document, findResult.IndexDir.Path);
             }
 
-            Console.WriteLine($"Indexed corpus in {stopwatch.ElapsedMilliseconds}ms");
-            Console.WriteLine($"  files: {markdownFiles.Count}");
-            Console.WriteLine($"  index: {findResult.IndexDir.Path}");
+            console.WriteLineSuccess($"Indexed corpus in {stopwatch.ElapsedMilliseconds}ms");
+            console.WriteLine($"  files: {markdownFiles.Count}");
+            console.WriteLine($"  index: {findResult.IndexDir.Path}");
 
             return 0;
         }
         catch (UnauthorizedAccessException ex)
         {
-            Console.Error.WriteLine($"Permission denied: {ex.Message}");
+            console.WriteLineError($"Permission denied: {ex.Message}");
             return 5;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Index failed: {ex.Message}");
+            console.WriteLineError($"Index failed: {ex.Message}");
             return 1;
         }
     }
 
-    private static List<string> FindMarkdownFiles(string root)
+    private List<string> FindMarkdownFiles(string root)
     {
         var results = new List<string>();
 
-        foreach (var file in Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories))
+        foreach (var file in fileSystem.EnumerateFiles(root, "*.md", SearchOption.AllDirectories))
         {
             if (IsIgnored(file))
                 continue;
 
             // Store paths relative to corpus root
-            results.Add(Path.GetRelativePath(root, file));
+            results.Add(fileSystem.GetRelativePath(root, file));
         }
 
         return results;

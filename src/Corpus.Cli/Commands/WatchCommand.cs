@@ -1,6 +1,11 @@
+using Corpus.Core.IO;
+using SystemConsole = System.Console;
+
 namespace Corpus.Cli.Commands;
 
-public class WatchCommand : ICommand
+public class WatchCommand(
+    IConsole console,
+    IFileSystem fileSystem) : ICommand
 {
     public bool Use(string command)
     {
@@ -9,17 +14,17 @@ public class WatchCommand : ICommand
 
     public int Execute(string[] args)
     {
-        var findResult = CorpusPathFinder.FindCorpusRoot(Directory.GetCurrentDirectory());
+        var findResult = fileSystem.FindCorpusRoot(Directory.GetCurrentDirectory());
         if (findResult is null)
         {
-            Console.Error.WriteLine("No .corpus directory found. Run `corpus init` first.");
+            console.WriteLineError("No .corpus directory found. Run `corpus init` first.");
             return 3;
         }
 
         if (!TryParseLimit(args, out var limit, out var parseError))
         {
-            Console.Error.WriteLine(parseError);
-            Console.Error.WriteLine("Usage: corpus watch [--limit <n>]");
+            console.WriteLineError(parseError);
+            console.WriteLineError("Usage: corpus watch [--limit <n>]");
             return 2;
         }
 
@@ -54,7 +59,7 @@ public class WatchCommand : ICommand
                 var newPath = ToRelativePathOrOriginal(root, e.FullPath);
                 var count = Interlocked.Increment(ref observedCount);
 
-                Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] RENAMED  {oldPath} -> {newPath}");
+                console.WriteLine($"[{DateTime.Now:HH:mm:ss}] RENAMED  {oldPath} -> {newPath}");
 
                 if (limit.HasValue && count >= limit.Value)
                     stopSignal.TrySetResult(true);
@@ -62,7 +67,7 @@ public class WatchCommand : ICommand
 
             ErrorEventHandler onError = (_, e) =>
             {
-                Console.Error.WriteLine($"[{DateTime.Now:HH:mm:ss}] WATCHER ERROR: {e.GetException().Message}");
+                console.WriteLineError($"[{DateTime.Now:HH:mm:ss}] WATCHER ERROR: {e.GetException().Message}");
             };
 
             ConsoleCancelEventHandler cancelHandler = (_, e) =>
@@ -76,20 +81,20 @@ public class WatchCommand : ICommand
             watcher.Deleted += onDeleted;
             watcher.Renamed += onRenamed;
             watcher.Error += onError;
-            Console.CancelKeyPress += cancelHandler;
+            SystemConsole.CancelKeyPress += cancelHandler;
 
             try
             {
-                Console.WriteLine($"Watching {root}");
-                Console.WriteLine("Events: created, updated, deleted, renamed (*.md)");
-                Console.WriteLine(limit.HasValue
+                console.WriteLine($"Watching {root}");
+                console.WriteLine("Events: created, updated, deleted, renamed (*.md)");
+                console.WriteLine(limit.HasValue
                     ? $"Will stop after {limit.Value} event(s)."
                     : "Press Ctrl+C to stop.");
 
                 watcher.EnableRaisingEvents = true;
                 stopSignal.Task.GetAwaiter().GetResult();
 
-                Console.WriteLine($"Stopped watcher after {observedCount} event(s).");
+                console.WriteLine($"Stopped watcher after {observedCount} event(s).");
                 return 0;
             }
             finally
@@ -100,22 +105,22 @@ public class WatchCommand : ICommand
                 watcher.Deleted -= onDeleted;
                 watcher.Renamed -= onRenamed;
                 watcher.Error -= onError;
-                Console.CancelKeyPress -= cancelHandler;
+                SystemConsole.CancelKeyPress -= cancelHandler;
             }
         }
         catch (UnauthorizedAccessException ex)
         {
-            Console.Error.WriteLine($"Permission denied: {ex.Message}");
+            console.WriteLineError($"Permission denied: {ex.Message}");
             return 5;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Watch failed: {ex.Message}");
+            console.WriteLineError($"Watch failed: {ex.Message}");
             return 1;
         }
     }
 
-    private static void HandleEvent(
+    private void HandleEvent(
         string kind,
         string root,
         string fullPath,
@@ -129,7 +134,7 @@ public class WatchCommand : ICommand
         var relativePath = ToRelativePathOrOriginal(root, fullPath);
         var count = Interlocked.Increment(ref observedCount);
 
-        Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {kind,-8} {relativePath}");
+        console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {kind,-8} {relativePath}");
 
         if (limit.HasValue && count >= limit.Value)
             stopSignal.TrySetResult(true);
