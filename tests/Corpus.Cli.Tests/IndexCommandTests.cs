@@ -52,6 +52,7 @@ public class IndexCommandTests
         var engine = Substitute.For<ICorpusEngine>();
         var indexedDocuments = new List<CorpusDocument>();
         var indexPaths = new List<string>();
+        engine.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
         var sut = CreateCommand(console, fileSystem, engine);
 
         var firstFile = Path.Combine(TestPaths.Root, "one.md");
@@ -61,8 +62,8 @@ public class IndexCommandTests
 
         fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories)
             .Returns([firstFile, secondFile, corpusFile, gitFile]);
-        fileSystem.ReadAllText(firstFile).Returns("# One");
-        fileSystem.ReadAllText(secondFile).Returns("# Two");
+        fileSystem.ReadAllText(firstFile).Returns("---\ncreatedAt: 2024-01-01\n---\n# One");
+        fileSystem.ReadAllText(secondFile).Returns("---\ncreatedAt: 2024-01-02\n---\n# Two");
 
         engine.When(x => x.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()))
             .Do(call =>
@@ -71,7 +72,7 @@ public class IndexCommandTests
                 indexPaths.Add(call.ArgAt<string>(1));
             });
 
-        var result = sut.Execute(["index"]);
+        var result = sut.Execute(["index", "--force"]);
 
         Assert.Equal(0, result);
         fileSystem.Received(1).DeleteDirectory(TestPaths.IndexPath, true);
@@ -84,6 +85,31 @@ public class IndexCommandTests
     }
 
     [Fact]
+    public void Execute_UpdatesDocumentsWithoutFrontMatter()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        engine.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        var fileWithoutFrontMatter = Path.Combine(TestPaths.Root, "no-frontmatter.md");
+        var creationTime = new DateTime(2024, 1, 1, 12, 0, 0);
+
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories)
+            .Returns([fileWithoutFrontMatter]);
+        fileSystem.ReadAllText(fileWithoutFrontMatter).Returns("# No Front Matter");
+        fileSystem.GetCreationTime(fileWithoutFrontMatter).Returns(creationTime);
+
+        var result = sut.Execute(["index", "--force"]);
+
+        Assert.Equal(0, result);
+        fileSystem.Received(1).WriteAllText(
+            fileWithoutFrontMatter,
+            Arg.Is<string>(content => content.Contains("---") && content.Contains("createdAt:")));
+    }
+
+    [Fact]
     public void Execute_ReturnsFive_WhenUnauthorizedAccessOccurs()
     {
         var console = Substitute.For<IConsole>();
@@ -93,10 +119,61 @@ public class IndexCommandTests
             .Do(_ => throw new UnauthorizedAccessException("locked"));
         var sut = CreateCommand(console, fileSystem);
 
-        var result = sut.Execute(["index"]);
+        var result = sut.Execute(["index", "--force"]);
 
         Assert.Equal(5, result);
         console.Received(1).WriteLineError("Permission denied: locked");
+    }
+
+    [Fact]
+    public void Execute_WithForceFlag_DeletesAndRebuildsIndex()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        engine.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        var firstFile = Path.Combine(TestPaths.Root, "one.md");
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories)
+            .Returns([firstFile]);
+        fileSystem.ReadAllText(firstFile).Returns("---\ncreatedAt: 2024-01-01\n---\n# One");
+
+        var result = sut.Execute(["index", "--force"]);
+
+        Assert.Equal(0, result);
+        fileSystem.Received(1).DeleteDirectory(TestPaths.IndexPath, true);
+        fileSystem.Received(1).CreateDirectory(TestPaths.IndexPath);
+        engine.Received(1).Index(
+            Arg.Any<CorpusDocument>(),
+            TestPaths.IndexPath,
+            string.Empty); // Empty hash when force flag is used
+    }
+
+    [Fact]
+    public void Execute_WithoutForceFlag_DoesNotDeleteIndex()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        engine.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        var firstFile = Path.Combine(TestPaths.Root, "one.md");
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories)
+            .Returns([firstFile]);
+        fileSystem.ReadAllText(firstFile).Returns("---\ncreatedAt: 2024-01-01\n---\n# One");
+        fileSystem.GetSha256Hash(Arg.Any<string>()).Returns("abc123hash");
+
+        var result = sut.Execute(["index"]);
+
+        Assert.Equal(0, result);
+        fileSystem.DidNotReceive().DeleteDirectory(Arg.Any<string>(), Arg.Any<bool>());
+        fileSystem.DidNotReceive().CreateDirectory(Arg.Any<string>());
+        engine.Received(1).Index(
+            Arg.Any<CorpusDocument>(),
+            TestPaths.IndexPath,
+            Arg.Is<string>(hash => !string.IsNullOrEmpty(hash))); // Hash is provided when force flag is not used
     }
 
     [Fact]
@@ -109,7 +186,7 @@ public class IndexCommandTests
             .Do(_ => throw new InvalidOperationException("boom"));
         var sut = CreateCommand(console, fileSystem);
 
-        var result = sut.Execute(["index"]);
+        var result = sut.Execute(["index", "--force"]);
 
         Assert.Equal(1, result);
         console.Received(1).WriteLineError("Index failed: boom");
