@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace Corpus.Core.IO;
 
 public interface IFileSystem
@@ -7,7 +10,9 @@ public interface IFileSystem
     bool DirectoryExists(string path);
     bool FileExists(string path);
     string ReadAllText(string filePath);
+    string[] ReadAllLines(string filePath);
     void WriteAllText(string filePath, string content);
+    void WriteAllLines(string filePath, IEnumerable<string> contents);
     void DeleteFile(string filePath);
     void CreateDirectory(string path);
     void DeleteDirectory(string path, bool recursive);
@@ -15,6 +20,8 @@ public interface IFileSystem
 
     string PathCombine(params string[] paths);
     string GetRelativePath(string relativeTo, string path);
+    DateTime GetCreationTime(string filePath);
+    string GetSha256Hash(string content);
 }
 
 public class FileSystem : IFileSystem
@@ -81,9 +88,19 @@ public class FileSystem : IFileSystem
         return File.ReadAllText(filePath);
     }
 
+    public string[] ReadAllLines(string filePath)
+    {
+        return File.ReadAllLines(filePath);
+    }
+
     public void WriteAllText(string filePath, string content)
     {
         File.WriteAllText(filePath, content);
+    }
+
+    public void WriteAllLines(string filePath, IEnumerable<string> contents)
+    {
+        File.WriteAllLines(filePath, contents);
     }
 
     public void DeleteFile(string filePath)
@@ -114,5 +131,18 @@ public class FileSystem : IFileSystem
     public string GetRelativePath(string relativeTo, string path)
     {
         return Path.GetRelativePath(relativeTo, path);
+    }
+
+    public DateTime GetCreationTime(string filePath)
+    {
+        return File.GetCreationTime(filePath);
+    }
+
+    public string GetSha256Hash(string content)
+    {
+        var bytes = Encoding.UTF8.GetBytes(content);
+        var hashBytes = SHA256.HashData(bytes);
+
+        return Convert.ToHexString(hashBytes);
     }
 }

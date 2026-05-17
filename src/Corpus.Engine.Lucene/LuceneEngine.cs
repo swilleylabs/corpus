@@ -1,4 +1,5 @@
 ﻿using Corpus.Core;
+using Corpus.Core.IO;
 using Lucene.Net.Analysis;
 using Lucene.Net.Analysis.Standard;
 using Lucene.Net.Index;
@@ -12,25 +13,51 @@ using OpenMode = Lucene.Net.Index.OpenMode;
 
 namespace Corpus.Engine.Lucene;
 
-public class LuceneEngine : ICorpusEngine
+public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
 {
-    private readonly LuceneVersion _luceneVersion = LuceneVersion.LUCENE_48;
+    private const LuceneVersion LuceneVersion = global::Lucene.Net.Util.LuceneVersion.LUCENE_48;
 
-    public void Index(CorpusDocument document, string indexPath)
+    public bool Index(CorpusDocument document, string indexPath, string newHash)
     {
+        var shouldIndex = false;
+        if (string.IsNullOrEmpty(newHash))
+        {
+            shouldIndex = true;
+        } else
+        {
+            var searchItem = GetByFilename(document.FilePath, indexPath);
+            if (searchItem is null)
+            {
+                shouldIndex = true;
+            }
+            else
+            {
+                var oldHash = fileSystem.GetSha256Hash(searchItem.FileHash);
+                if (!StringComparer.OrdinalIgnoreCase.Equals(oldHash, newHash))
+                {
+                    shouldIndex = true;
+                }   
+            }
+        }
+
+        if (!shouldIndex) 
+            return false;
+        
         using LuceneDirectory indexDir = FSDirectory.Open(indexPath);
         using var writer = new IndexWriter(indexDir, GetIndexWriterConfig().config);
 
         writer.AddDocument(new SearchItem
         {
             FilePath = document.FilePath,
+            FileHash = fileSystem.GetSha256Hash(document.Content.Value),
             Title = document.Title,
             Body = document.Content.ToSearchContent(),
-            Tags = document.Content.FrontMatter.Tags ?? []
+            Tags = document.Content.FrontMatter?.Tags ?? []
         }.ToDocument());
 
         //Flush and commit the index data to the directory
         writer.Commit();
+        return true;
     }
 
     public IReadOnlyList<SearchHit> Search(SearchQuery searchQuery, string indexPath)
@@ -41,7 +68,7 @@ public class LuceneEngine : ICorpusEngine
 
         var analyzer = GetStandardAnalyzer();
         var parser = new MultiFieldQueryParser(
-            _luceneVersion,
+            LuceneVersion,
             [
                 nameof(SearchItem.Title),
                 nameof(SearchItem.Body),
@@ -71,6 +98,24 @@ public class LuceneEngine : ICorpusEngine
         var topDocs = searcher.Search(query, int.MaxValue);
         var searchHits = GetSnippets(query, topDocs, searcher, analyzer);
         return searchHits;
+    }
+
+    private static SearchItem? GetByFilename(string filename, string indexPath)
+    {
+        using LuceneDirectory indexDir = FSDirectory.Open(indexPath);
+        using var reader = DirectoryReader.Open(indexDir);
+        IndexSearcher searcher = new IndexSearcher(reader);
+
+        var query = new TermQuery(new Term(nameof(SearchItem.FilePath), filename));
+        var topDocs = searcher.Search(query, 1);
+
+        if (topDocs.TotalHits == 0)
+            return null;
+
+        var doc = searcher.Doc(topDocs.ScoreDocs[0].Doc);
+        var searchItem = SearchItem.From(doc);
+
+        return searchItem;
     }
 
     private static List<SearchHit> GetSnippets(Query query, TopDocs topDocs, IndexSearcher searcher, Analyzer analyzer)
@@ -114,7 +159,7 @@ public class LuceneEngine : ICorpusEngine
     private (IndexWriterConfig config, Analyzer analyzer) GetIndexWriterConfig()
     {
         var standardAnalyzer = GetStandardAnalyzer();
-        return (new IndexWriterConfig(_luceneVersion, standardAnalyzer)
+        return (new IndexWriterConfig(LuceneVersion, standardAnalyzer)
         {
             OpenMode = OpenMode.CREATE_OR_APPEND
         }, standardAnalyzer);
@@ -122,6 +167,6 @@ public class LuceneEngine : ICorpusEngine
 
     private StandardAnalyzer GetStandardAnalyzer()
     {
-        return new StandardAnalyzer(_luceneVersion);
+        return new StandardAnalyzer(LuceneVersion);
     }
 }

@@ -8,7 +8,7 @@ namespace Corpus.Core;
 public interface IMarkdownParser
 {
     string Serialize(object obj, string markdown);
-    (T meta, string html, string markdownBody) Deserialize<T>(string markdown) where T : new();
+    (T? meta, string html, string markdownBody) Deserialize<T>(string markdown) where T : new();
 }
 
 public class MarkdownParser : IMarkdownParser
@@ -40,7 +40,7 @@ public class MarkdownParser : IMarkdownParser
         return sb.ToString();
     }
 
-    public (T meta, string html, string markdownBody) Deserialize<T>(string markdown) where T : new()
+    public (T? meta, string html, string markdownBody) Deserialize<T>(string markdown) where T : new()
     {
         // front matter format:
         // ---\n
@@ -49,13 +49,13 @@ public class MarkdownParser : IMarkdownParser
         // markdown body
         if (!markdown.StartsWith("---"))
         {
-            return (new T(), ToHtml(markdown), markdown); // or treat as page with default meta
+            return (default, ToHtml(markdown), markdown); // or treat as page with default meta
         }
 
         var parts = markdown.Split(["\n---", "\r\n---"], 3, StringSplitOptions.None);
         if (parts.Length < 2)
         {
-            return (new T(), "", "");
+            return (default, "", "");
         }
 
         // Remove leading '---'

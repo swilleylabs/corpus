@@ -15,7 +15,7 @@ public static class MauiProgram
 
         builder.Services.AddMauiBlazorWebView();
         builder.Services.AddMudServices();
-        builder.Services.AddHostedService<FileWatcherService>();
+        //builder.Services.AddHostedService<FileWatcherService>();
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();

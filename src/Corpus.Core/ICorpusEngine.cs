@@ -2,7 +2,7 @@
 
 public interface ICorpusEngine
 {
-    void Index(CorpusDocument document, string indexPath);
+    bool Index(CorpusDocument document, string indexPath, string newHash);
     IReadOnlyList<SearchHit> Search(SearchQuery searchQuery, string indexPath);
 }
 

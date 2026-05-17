@@ -5,14 +5,14 @@ namespace Corpus.Core;
 public class CorpusDocument(string filePath, CorpusDocumentContent content)
 {
     public string FilePath { get; } = filePath;
-    public string Id { get; } = content.FrontMatter.PermanentId;
+    public string Id { get; } = content.FrontMatter?.PermanentId ?? "";
     public string Title { get; } = content.GetTitle();
     public CorpusDocumentContent Content => content;
 }
 
 public record CorpusDocumentContent
 {
-    public DocumentMeta FrontMatter { get; }
+    public DocumentMeta? FrontMatter { get; }
     public string Value { get; }
     public string MarkdownBody { get; }
 
@@ -21,7 +21,7 @@ public record CorpusDocumentContent
         Value = markdown ?? string.Empty;
         if (string.IsNullOrWhiteSpace(Value))
         {
-            FrontMatter = new DocumentMeta();
+            FrontMatter = null;
             _html = string.Empty;
             MarkdownBody = string.Empty;
         }

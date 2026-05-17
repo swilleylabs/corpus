@@ -1,8 +1,12 @@
-﻿using Corpus.Core;
+using Corpus.Core;
+using Corpus.Core.IO;
 
 namespace Corpus.Cli.Commands;
 
-public class InitCommand(ICorpusInitializer initializer) : ICommand
+public class InitCommand(
+    IConsole console,
+    IFileSystem fileSystem,
+    ICorpusInitializer initializer) : ICommand
 {
     public bool Use(string command)
     {
@@ -13,41 +17,41 @@ public class InitCommand(ICorpusInitializer initializer) : ICommand
     {
         try
         {
-            var root = Directory.GetCurrentDirectory();
-            var corpusDir = Path.Combine(root, Constants.CorpusDirName);
-            var configPath = Path.Combine(corpusDir, Constants.ConfigFileName);
+            var root = fileSystem.GetCurrentDirectory();
+            var corpusDir = fileSystem.PathCombine(root, Constants.CorpusDirName);
+            var configPath = fileSystem.PathCombine(corpusDir, Constants.ConfigFileName);
 
             if (initializer.IsInitialized(corpusDir))
             {
-                Console.Error.WriteLine("Corpus already initialized (.corpus directory exists).");
-                return 4; 
+                console.WriteLineError("Corpus already initialized (.corpus directory exists).");
+                return 4;
             }
 
             initializer.Initialize(corpusDir);
 
             var toml = GenerateDefaultConfig();
-            File.WriteAllText(configPath, toml);
+            fileSystem.WriteAllText(configPath, toml);
 
-            Console.WriteLine("Initialized Corpus");
-            Console.WriteLine($"  root:   {root}");
-            Console.WriteLine($"  config: {configPath}");
-            Console.WriteLine();
-            Console.WriteLine("Next: corpus index");
+            console.WriteLine("Initialized Corpus");
+            console.WriteLine($"  root:   {root}");
+            console.WriteLine($"  config: {configPath}");
+            console.WriteLine("");
+            console.WriteLine("Next: corpus index");
 
             return 0;
         }
         catch (UnauthorizedAccessException ex)
         {
-            Console.Error.WriteLine($"Permission denied: {ex.Message}");
+            console.WriteLineError($"Permission denied: {ex.Message}");
             return 5;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Failed to initialize Corpus: {ex.Message}");
+            console.WriteLineError($"Failed to initialize Corpus: {ex.Message}");
             return 1;
-        } 
+        }
     }
-    
+
     private static string GenerateDefaultConfig()
     {
         // Keep this deliberately minimal.

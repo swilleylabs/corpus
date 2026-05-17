@@ -32,7 +32,8 @@ public class NewCommand(
 
     private int Create(string title)
     {
-        var findResult = fileSystem.FindCorpusRoot(Directory.GetCurrentDirectory());
+        var currentDirectory = fileSystem.GetCurrentDirectory();
+        var findResult = fileSystem.FindCorpusRoot(currentDirectory);
         if (findResult is null)
         {
             console.WriteLineError("No .corpus directory found.");
@@ -46,15 +47,15 @@ public class NewCommand(
         {
             fileName = DetermineFileNameOnConflict(title, version);
             version++;
-        } while (File.Exists(fileName));
+        } while (fileSystem.FileExists(fileSystem.PathCombine(currentDirectory, fileName)));
 
-        var filePath = Path.Combine(Directory.GetCurrentDirectory(), fileName);
+        var filePath = fileSystem.PathCombine(currentDirectory, fileName);
         var meta = new DocumentMeta();
         var fullMarkdown = markdownParser.Serialize(meta, $"# {title}");
         var document = new CorpusDocument(filePath, new CorpusDocumentContent(fullMarkdown, markdownParser));
 
-        File.WriteAllText(filePath, document.Content.Value);
-        engine.Index(document, findResult.IndexDir.Path);
+        fileSystem.WriteAllText(filePath, document.Content.Value);
+        engine.Index(document, findResult.IndexDir.Path, "");
 
         return 0;
     }

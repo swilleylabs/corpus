@@ -7,12 +7,12 @@ using Console = Corpus.Core.IO.Console;
 
 var console = new Console();
 var fileSystem = new FileSystem();
-var engine = new LuceneEngine();
+var engine = new LuceneEngine(fileSystem);
 var markdownParser = new MarkdownParser();
 
 var commands = new List<ICommand>
 {
-    new InitCommand(new CorpusInitializer()),
+    new InitCommand(console, fileSystem, new CorpusInitializer()),
     new IndexCommand(console, fileSystem, engine, markdownParser),
     new SearchCommand(console, fileSystem, engine),
     new OpenCommand(console, fileSystem),
