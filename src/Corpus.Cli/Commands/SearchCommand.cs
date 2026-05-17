@@ -31,14 +31,14 @@ public class SearchCommand(
 
         try
         {
-            var findResult = fileSystem.FindCorpusRoot(Directory.GetCurrentDirectory());
+            var findResult = fileSystem.FindCorpusRoot(fileSystem.GetCurrentDirectory());
             if (findResult is null)
             {
                 console.WriteLineError("No .corpus directory found. Run `corpus init` first.");
                 return 3;
             }
 
-            if (!Directory.Exists(findResult.IndexDir.Path))
+            if (!fileSystem.DirectoryExists(findResult.IndexDir.Path))
             {
                 console.WriteLineError($"No index found. Run `corpus index` first.");
                 return 6;
@@ -70,8 +70,8 @@ public class SearchCommand(
             console.WriteLine($"─── {ordered.Count} result(s) — use `corpus open <n>` to open ───");
 
 
-            var lastSearchPath = Path.Combine(findResult.CacheDir.Path, "last_search.txt");
-            File.WriteAllLines(lastSearchPath, ordered.Select(r => r.Path));
+            var lastSearchPath = fileSystem.PathCombine(findResult.CacheDir.Path, "last_search.txt");
+            fileSystem.WriteAllLines(lastSearchPath, ordered.Select(r => r.Path));
 
             return 0;
         }

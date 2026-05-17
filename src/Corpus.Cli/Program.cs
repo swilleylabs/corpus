@@ -12,7 +12,7 @@ var markdownParser = new MarkdownParser();
 
 var commands = new List<ICommand>
 {
-    new InitCommand(new CorpusInitializer()),
+    new InitCommand(console, fileSystem, new CorpusInitializer()),
     new IndexCommand(console, fileSystem, engine, markdownParser),
     new SearchCommand(console, fileSystem, engine),
     new OpenCommand(console, fileSystem),

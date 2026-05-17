@@ -29,22 +29,22 @@ public class OpenCommand(
 
         try
         {
-            var findResult = fileSystem.FindCorpusRoot(Directory.GetCurrentDirectory());
+            var findResult = fileSystem.FindCorpusRoot(fileSystem.GetCurrentDirectory());
             if (findResult is null)
             {
                 console.WriteLineError("No .corpus directory found.. Run `corpus init` first.");
                 return 3;
             }
 
-            var lastSearchPath = Path.Combine(findResult.CacheDir.Path, "last_search.txt");
+            var lastSearchPath = fileSystem.PathCombine(findResult.CacheDir.Path, "last_search.txt");
 
-            if (!File.Exists(lastSearchPath))
+            if (!fileSystem.FileExists(lastSearchPath))
             {
                 console.WriteLineError("No previous search found. Run `corpus search` first.");
                 return 6;
             }
 
-            var results = File.ReadAllLines(lastSearchPath)
+            var results = fileSystem.ReadAllLines(lastSearchPath)
                 .Where(l => !string.IsNullOrWhiteSpace(l))
                 .ToList();
 
@@ -55,15 +55,15 @@ public class OpenCommand(
             }
 
             var relPath = results[index - 1];
-            var fullPath = Path.Combine(findResult.Root, relPath);
+            var fullPath = fileSystem.PathCombine(findResult.Root, relPath);
 
-            if (!File.Exists(fullPath))
+            if (!fileSystem.FileExists(fullPath))
             {
                 console.WriteLineError($"File no longer exists: {relPath}");
                 return 8;
             }
 
-            var editor = ReadDefaultEditor(Path.Combine(findResult.CorpusDir.Path, Constants.ConfigFileName));
+            var editor = ReadDefaultEditor(fileSystem.PathCombine(findResult.CorpusDir.Path, Constants.ConfigFileName));
             if (string.IsNullOrWhiteSpace(editor))
             {
                 console.WriteLineError("No default_editor configured in .corpus/config.toml");
@@ -85,12 +85,12 @@ public class OpenCommand(
         }
     }
 
-    private static string? ReadDefaultEditor(string configPath)
+    private string? ReadDefaultEditor(string configPath)
     {
-        if (!File.Exists(configPath))
+        if (!fileSystem.FileExists(configPath))
             return null;
 
-        foreach (var line in File.ReadAllLines(configPath))
+        foreach (var line in fileSystem.ReadAllLines(configPath))
         {
             var trimmed = line.Trim();
 

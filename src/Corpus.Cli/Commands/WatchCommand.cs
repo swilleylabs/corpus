@@ -14,7 +14,7 @@ public class WatchCommand(
 
     public int Execute(string[] args)
     {
-        var findResult = fileSystem.FindCorpusRoot(Directory.GetCurrentDirectory());
+        var findResult = fileSystem.FindCorpusRoot(fileSystem.GetCurrentDirectory());
         if (findResult is null)
         {
             console.WriteLineError("No .corpus directory found. Run `corpus init` first.");
@@ -140,11 +140,11 @@ public class WatchCommand(
             stopSignal.TrySetResult(true);
     }
 
-    private static string ToRelativePathOrOriginal(string root, string fullPath)
+    private string ToRelativePathOrOriginal(string root, string fullPath)
     {
         try
         {
-            return Path.GetRelativePath(root, fullPath);
+            return fileSystem.GetRelativePath(root, fullPath);
         }
         catch
         {

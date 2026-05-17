@@ -7,7 +7,9 @@ public interface IFileSystem
     bool DirectoryExists(string path);
     bool FileExists(string path);
     string ReadAllText(string filePath);
+    string[] ReadAllLines(string filePath);
     void WriteAllText(string filePath, string content);
+    void WriteAllLines(string filePath, IEnumerable<string> contents);
     void DeleteFile(string filePath);
     void CreateDirectory(string path);
     void DeleteDirectory(string path, bool recursive);
@@ -81,9 +83,19 @@ public class FileSystem : IFileSystem
         return File.ReadAllText(filePath);
     }
 
+    public string[] ReadAllLines(string filePath)
+    {
+        return File.ReadAllLines(filePath);
+    }
+
     public void WriteAllText(string filePath, string content)
     {
         File.WriteAllText(filePath, content);
+    }
+
+    public void WriteAllLines(string filePath, IEnumerable<string> contents)
+    {
+        File.WriteAllLines(filePath, contents);
     }
 
     public void DeleteFile(string filePath)
