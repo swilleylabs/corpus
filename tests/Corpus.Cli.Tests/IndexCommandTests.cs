@@ -39,7 +39,7 @@ public class IndexCommandTests
 
         Assert.Equal(3, result);
         console.Received(1).WriteLineError("No .corpus directory found. Run `corpus init` first.");
-        engine.DidNotReceive().Index(Arg.Any<CorpusDocument>(), Arg.Any<string>());
+        engine.DidNotReceive().Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>());
         fileSystem.DidNotReceive().DeleteDirectory(Arg.Any<string>(), Arg.Any<bool>());
         fileSystem.DidNotReceive().CreateDirectory(Arg.Any<string>());
     }
@@ -64,7 +64,7 @@ public class IndexCommandTests
         fileSystem.ReadAllText(firstFile).Returns("# One");
         fileSystem.ReadAllText(secondFile).Returns("# Two");
 
-        engine.When(x => x.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>()))
+        engine.When(x => x.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()))
             .Do(call =>
             {
                 indexedDocuments.Add(call.ArgAt<CorpusDocument>(0));

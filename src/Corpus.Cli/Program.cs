@@ -7,7 +7,7 @@ using Console = Corpus.Core.IO.Console;
 
 var console = new Console();
 var fileSystem = new FileSystem();
-var engine = new LuceneEngine();
+var engine = new LuceneEngine(fileSystem);
 var markdownParser = new MarkdownParser();
 
 var commands = new List<ICommand>

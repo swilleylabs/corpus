@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace Corpus.Core.IO;
 
 public interface IFileSystem
@@ -17,6 +20,8 @@ public interface IFileSystem
 
     string PathCombine(params string[] paths);
     string GetRelativePath(string relativeTo, string path);
+    DateTime GetCreationTime(string filePath);
+    string GetSha256Hash(string content);
 }
 
 public class FileSystem : IFileSystem
@@ -126,5 +131,18 @@ public class FileSystem : IFileSystem
     public string GetRelativePath(string relativeTo, string path)
     {
         return Path.GetRelativePath(relativeTo, path);
+    }
+
+    public DateTime GetCreationTime(string filePath)
+    {
+        return File.GetCreationTime(filePath);
+    }
+
+    public string GetSha256Hash(string content)
+    {
+        var bytes = Encoding.UTF8.GetBytes(content);
+        var hashBytes = SHA256.HashData(bytes);
+
+        return Convert.ToHexString(hashBytes);
     }
 }

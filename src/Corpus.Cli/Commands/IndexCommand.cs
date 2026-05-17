@@ -25,26 +25,43 @@ public class IndexCommand(
                 console.WriteLineError("No .corpus directory found. Run `corpus init` first.");
                 return 3;
             }
-
-            // idempotent - improve later
+            
             console.WriteLine($"Rebuilding corpus in {findResult.Root}");
-
             var stopwatch = Stopwatch.StartNew();
-            fileSystem.DeleteDirectory(findResult.IndexDir.Path, true);
-            fileSystem.CreateDirectory(findResult.IndexDir.Path);
+            
+            var force = args.Last().EndsWith("--force");
+            if (force)
+            {
+                fileSystem.DeleteDirectory(findResult.IndexDir.Path, true);
+                fileSystem.CreateDirectory(findResult.IndexDir.Path);   
+            }
 
             var markdownFiles = FindMarkdownFiles(findResult.Root);
+            var indexedFileCount = 0;
+            
             foreach (var filePath in markdownFiles)
             {
                 var fullPath = fileSystem.PathCombine(findResult.Root, filePath);
                 var markdown = fileSystem.ReadAllText(fullPath);
+                
                 var content = new CorpusDocumentContent(markdown, markdownParser);
                 var document = new CorpusDocument(filePath, content);
-                engine.Index(document, findResult.IndexDir.Path);
+                if (document.Content.FrontMatter is null)
+                {
+                    document = UpdateDocument(fullPath, markdown);
+                }
+
+                var hash = force 
+                    ? string.Empty 
+                    : fileSystem.GetSha256Hash(document.Content.Value);
+                
+                var indexed = engine.Index(document, findResult.IndexDir.Path, hash);
+                if (indexed)
+                    indexedFileCount++;
             }
 
             console.WriteLineSuccess($"Indexed corpus in {stopwatch.ElapsedMilliseconds}ms");
-            console.WriteLine($"  files: {markdownFiles.Count}");
+            console.WriteLine($"  files: {indexedFileCount}");
             console.WriteLine($"  index: {findResult.IndexDir.Path}");
 
             return 0;
@@ -82,5 +99,18 @@ public class IndexCommand(
         // Very explicit ignores
         return path.Contains($"{Path.DirectorySeparatorChar}.corpus{Path.DirectorySeparatorChar}")
             || path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}");
+    }
+
+    private CorpusDocument UpdateDocument(string filePath, string markdown)
+    {
+        var meta = new DocumentMeta
+        {
+            CreatedAt = fileSystem.GetCreationTime(filePath)
+        };
+        var fullMarkdown = markdownParser.Serialize(meta, markdown);
+        var document = new CorpusDocument(filePath, new CorpusDocumentContent(fullMarkdown, markdownParser));
+
+        fileSystem.WriteAllText(filePath, document.Content.Value);
+        return document;
     }
 }

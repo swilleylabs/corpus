@@ -5,6 +5,7 @@ namespace Corpus.Engine.Lucene;
 public class SearchItem
 {
     public required string FilePath { get; init; }
+    public required string FileHash { get; init; }
     public string Title { get; init; } = "";
     public List<string> Headings { get; init; } = [];
     public string Body { get; init; } = "";
@@ -49,6 +50,7 @@ public class SearchItem
         return new SearchItem
         {
             FilePath = document.Get(nameof(FilePath)),
+            FileHash = document.Get(nameof(FileHash)),
             Title = document.Get(nameof(Title)),
             Headings = headings,
             Tags = tags,

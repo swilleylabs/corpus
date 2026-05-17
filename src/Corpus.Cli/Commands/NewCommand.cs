@@ -55,7 +55,7 @@ public class NewCommand(
         var document = new CorpusDocument(filePath, new CorpusDocumentContent(fullMarkdown, markdownParser));
 
         fileSystem.WriteAllText(filePath, document.Content.Value);
-        engine.Index(document, findResult.IndexDir.Path);
+        engine.Index(document, findResult.IndexDir.Path, "");
 
         return 0;
     }
