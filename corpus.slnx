@@ -10,5 +10,7 @@
     <Project Path="src/Corpus.MAUI/Corpus.MAUI.csproj" />
     <Project Path="src/Corpus.WebUI/Corpus.WebUI.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/Corpus.Cli.Tests/Corpus.Cli.Tests.csproj" />
+  </Folder>
 </Solution>
