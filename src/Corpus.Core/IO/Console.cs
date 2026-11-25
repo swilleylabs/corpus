@@ -18,16 +18,16 @@ public class Console : IConsole
     public void WriteLine(string message) => AnsiConsole.WriteLine(message);
 
     public void WriteLineError(string message) =>
-        AnsiConsole.MarkupLine($"[bold red]Error:[/] {message}");
+        AnsiConsole.MarkupLine($"[bold red]Error:[/] {Markup.Escape(message)}");
 
     public void WriteLineSuccess(string message) =>
-        AnsiConsole.MarkupLine($"[bold green]✓[/] {message}");
+        AnsiConsole.MarkupLine($"[bold green]✓[/] {Markup.Escape(message)}");
 
     public void WriteLineWarning(string message) =>
-        AnsiConsole.MarkupLine($"[bold yellow]Warning:[/] {message}");
+        AnsiConsole.MarkupLine($"[bold yellow]Warning:[/] {Markup.Escape(message)}");
 
     public void WriteLineInfo(string message) =>
-        AnsiConsole.MarkupLine($"[bold blue]Info:[/] {message}");
+        AnsiConsole.MarkupLine($"[bold blue]Info:[/] {Markup.Escape(message)}");
 
     public void MarkupLine(string markup) => AnsiConsole.MarkupLine(markup);
 }
