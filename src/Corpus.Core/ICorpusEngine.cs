@@ -5,6 +5,12 @@ public interface ICorpusEngine
     bool Index(CorpusDocument document, string indexPath, string newHash);
 
     /// <summary>
+    /// Removes every indexed note whose path is not in <paramref name="existingPaths"/>
+    /// (corpus-relative; '\' and '/' are treated alike, case matters). Returns how many were removed.
+    /// </summary>
+    int RemoveMissing(IEnumerable<string> existingPaths, string indexPath);
+
+    /// <summary>
     /// Ranked keyword search. When nothing matches, engines may fall back to close
     /// (typo-tolerant) matches and mark those hits <see cref="SearchHit.Fuzzy"/>.
     /// Throws <see cref="IndexOutOfDateException"/> if the index needs a rebuild.

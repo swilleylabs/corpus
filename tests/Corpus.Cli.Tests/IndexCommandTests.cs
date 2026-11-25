@@ -185,6 +185,45 @@ public class IndexCommandTests
     }
 
     [Fact]
+    public void Execute_RemovesDeletedNotes_PassingEveryNoteOnDisk()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        // Both files are unchanged and skipped; they must still count as existing.
+        engine.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        engine.RemoveMissing(Arg.Any<IEnumerable<string>>(), TestPaths.IndexPath).Returns(2);
+        var a = Path.Combine(TestPaths.Root, "a.md");
+        var b = Path.Combine(TestPaths.Root, "notes", "b.md");
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories).Returns([a, b]);
+        fileSystem.ReadAllText(Arg.Any<string>()).Returns("---\ncreatedAt: 2024-01-01\n---\n# Note");
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        var result = sut.Execute(["index"]);
+
+        Assert.Equal(0, result);
+        engine.Received(1).RemoveMissing(
+            Arg.Is<IEnumerable<string>>(paths => paths.SequenceEqual(new[] { "a.md", Path.Combine("notes", "b.md") })),
+            TestPaths.IndexPath);
+        console.Received(1).WriteLine("  removed: 2");
+    }
+
+    [Fact]
+    public void Execute_NothingRemoved_PrintsNoRemovedLine()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories).Returns([]);
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        sut.Execute(["index"]);
+
+        engine.Received(1).RemoveMissing(Arg.Any<IEnumerable<string>>(), TestPaths.IndexPath);
+        console.DidNotReceive().WriteLine(Arg.Is<string>(m => m.StartsWith("  removed:")));
+    }
+
+    [Fact]
     public void Execute_ReturnsFive_WhenUnauthorizedAccessOccurs()
     {
         var console = Substitute.For<IConsole>();
