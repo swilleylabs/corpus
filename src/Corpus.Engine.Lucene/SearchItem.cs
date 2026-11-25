@@ -16,6 +16,7 @@ public class SearchItem
         var doc = new Document
         {
             new StringField(nameof(FilePath), FilePath, Field.Store.YES),
+            new StringField(nameof(FileHash), FileHash, Field.Store.YES),
             new TextField(nameof(Title), Title, Field.Store.YES),
             new TextField(nameof(Body), Body, Field.Store.YES)
         };

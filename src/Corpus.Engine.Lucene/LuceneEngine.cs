@@ -19,41 +19,32 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
 
     public bool Index(CorpusDocument document, string indexPath, string newHash)
     {
-        var shouldIndex = false;
-        if (string.IsNullOrEmpty(newHash))
+        // An empty hash means "force": always (re)index.
+        if (!string.IsNullOrEmpty(newHash))
         {
-            shouldIndex = true;
-        } else
-        {
-            var searchItem = GetByFilename(document.FilePath, indexPath);
-            if (searchItem is null)
+            var existing = GetByFilename(document.FilePath, indexPath);
+            if (existing is not null &&
+                StringComparer.OrdinalIgnoreCase.Equals(existing.FileHash, newHash))
             {
-                shouldIndex = true;
-            }
-            else
-            {
-                var oldHash = fileSystem.GetSha256Hash(searchItem.FileHash);
-                if (!StringComparer.OrdinalIgnoreCase.Equals(oldHash, newHash))
-                {
-                    shouldIndex = true;
-                }   
+                return false;
             }
         }
 
-        if (!shouldIndex) 
-            return false;
-        
         using LuceneDirectory indexDir = FSDirectory.Open(indexPath);
         using var writer = new IndexWriter(indexDir, GetIndexWriterConfig().config);
 
-        writer.AddDocument(new SearchItem
-        {
-            FilePath = document.FilePath,
-            FileHash = fileSystem.GetSha256Hash(document.Content.Value),
-            Title = document.Title,
-            Body = document.Content.ToSearchContent(),
-            Tags = document.Content.FrontMatter?.Tags ?? []
-        }.ToDocument());
+        // UpdateDocument deletes every document with this path before adding,
+        // so a changed file replaces its old entry instead of duplicating it.
+        writer.UpdateDocument(
+            new Term(nameof(SearchItem.FilePath), document.FilePath),
+            new SearchItem
+            {
+                FilePath = document.FilePath,
+                FileHash = fileSystem.GetSha256Hash(document.Content.Value),
+                Title = document.Title,
+                Body = document.Content.ToSearchContent(),
+                Tags = document.Content.FrontMatter?.Tags ?? []
+            }.ToDocument());
 
         //Flush and commit the index data to the directory
         writer.Commit();
@@ -103,6 +94,9 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
     private static SearchItem? GetByFilename(string filename, string indexPath)
     {
         using LuceneDirectory indexDir = FSDirectory.Open(indexPath);
+        if (!DirectoryReader.IndexExists(indexDir))
+            return null;
+
         using var reader = DirectoryReader.Open(indexDir);
         IndexSearcher searcher = new IndexSearcher(reader);
 
