@@ -1,0 +1,227 @@
+using System.ComponentModel;
+using System.Text.RegularExpressions;
+using Corpus.Core;
+using Corpus.Core.IO;
+using Corpus.Core.Links;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
+
+namespace Corpus.Mcp;
+
+/// <summary>
+/// The corpus's MCP tools. Every tool only reads: nothing here writes to notes,
+/// the index, or the cache. The index and graph are reloaded on every call so a
+/// `corpus index` run shows up without restarting the server.
+/// </summary>
+[McpServerToolType]
+public sealed partial class CorpusTools(
+    CorpusPathFindResult corpus,
+    ICorpusEngine engine,
+    IFileSystem fileSystem,
+    IMarkdownParser markdownParser)
+{
+    internal const int MaxNoteCharacters = 200_000;
+
+    [McpServerTool(Name = "search", Title = "Search notes",
+        ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Keyword search over the notes in this corpus, ranked by relevance. " +
+                 "Matching is on words, not meaning, so if results look thin, search again with synonyms " +
+                 "or related terms. Supports quoted phrases, AND/OR, and field prefixes like title:term. " +
+                 "Use read_note to open a match.")]
+    public SearchResult Search(
+        [Description("Words to search for.")] string query,
+        [Description("Maximum matches to return, 1-50. Defaults to 10.")] int limit = 10)
+    {
+        query = query.Trim();
+        if (query.Length == 0)
+            throw new McpException("Query is empty.");
+
+        var graph = LoadGraph();
+        if (graph.Notes.Count == 0)
+            return new SearchResult(query, 0, []);
+
+        var hits = engine.Search(new SearchQuery(query), corpus.IndexDir.Path)
+            .OrderByDescending(h => h.Score)
+            .ThenBy(h => h.Path, StringComparer.OrdinalIgnoreCase)
+            .Take(Math.Clamp(limit, 1, 50))
+            .ToList();
+
+        var matches = hits.Select((hit, i) =>
+        {
+            var path = LinkGraph.NormalizePath(hit.Path);
+            return new SearchMatch(
+                i + 1,
+                path,
+                hit.Title,
+                Math.Round(hit.Score, 4),
+                FormatSnippet(hit.Snippet),
+                CountBacklinkSources(graph, path));
+        }).ToList();
+
+        return new SearchResult(query, matches.Count, matches);
+    }
+
+    [McpServerTool(Name = "read_note", Title = "Read a note",
+        ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Returns one note's metadata and its markdown (front matter removed). " +
+                 "The note can be named by path (e.g. notes/event-sourcing.md), filename, title, or alias, " +
+                 "the same way [[links]] name notes.")]
+    public NoteContent ReadNote(
+        [Description("Path, filename, title, or alias of the note.")] string note)
+    {
+        var graph = LoadGraph();
+        var target = ResolveOrThrow(graph, note);
+        var fullPath = GetFullPathInsideCorpus(target.Path);
+
+        if (!fileSystem.FileExists(fullPath))
+            throw new McpException($"{target.Path} is in the index but no longer exists on disk. Run `corpus index`.");
+
+        var content = new CorpusDocumentContent(fileSystem.ReadAllText(fullPath), markdownParser);
+        var meta = content.FrontMatter;
+        var markdown = content.FrontMatter is null ? content.Value : content.MarkdownBody;
+        var truncated = markdown.Length > MaxNoteCharacters;
+
+        return new NoteContent(
+            target.Path,
+            target.Title,
+            target.Id,
+            meta?.Tags ?? [],
+            target.Aliases,
+            meta?.CreatedAt,
+            graph.OutgoingLinks(target.Path).Count,
+            CountBacklinkSources(graph, target.Path),
+            truncated,
+            truncated ? markdown[..MaxNoteCharacters] : markdown);
+    }
+
+    [McpServerTool(Name = "links", Title = "Outgoing links",
+        ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Lists the notes a note links to with [[wiki links]]. Links that match no note are " +
+                 "reported as broken; links that match more than one note are reported as ambiguous " +
+                 "with every candidate.")]
+    public LinksResult Links(
+        [Description("Path, filename, title, or alias of the note.")] string note)
+    {
+        var graph = LoadGraph();
+        var source = ResolveOrThrow(graph, note);
+        var outgoing = graph.OutgoingLinks(source.Path);
+
+        var resolved = outgoing
+            .Where(l => l.Status == LinkStatus.Resolved)
+            .GroupBy(l => l.Target!, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new LinkedNote(g.Key, TitleOf(graph, g.Key), g.Select(l => l.Raw).ToList()))
+            .ToList();
+
+        var unresolved = outgoing
+            .Where(l => l.Status != LinkStatus.Resolved)
+            .Select(l => new UnresolvedLink(l.Raw, l.Status.ToString().ToLowerInvariant(), l.Candidates))
+            .ToList();
+
+        return new LinksResult(Summarize(source), resolved, unresolved);
+    }
+
+    [McpServerTool(Name = "backlinks", Title = "Backlinks",
+        ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Lists the notes that link to a note, with the exact link text each one used. " +
+                 "Notes with many backlinks tend to be central to the corpus.")]
+    public BacklinksResult Backlinks(
+        [Description("Path, filename, title, or alias of the note.")] string note)
+    {
+        var graph = LoadGraph();
+        var target = ResolveOrThrow(graph, note);
+
+        var sources = graph.Backlinks(target.Path)
+            .GroupBy(l => l.Source, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new LinkedNote(g.Key, TitleOf(graph, g.Key), g.Select(l => l.Raw).ToList()))
+            .ToList();
+
+        return new BacklinksResult(Summarize(target), sources.Count, sources);
+    }
+
+    [McpServerTool(Name = "list_notes", Title = "List notes",
+        ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Lists notes in the corpus sorted by path, optionally limited to one folder. " +
+                 "Use offset and limit to page through large corpora.")]
+    public NoteList ListNotes(
+        [Description("Only list notes under this folder, e.g. work/projects. Omit for all notes.")] string? folder = null,
+        [Description("Number of notes to skip. Defaults to 0.")] int offset = 0,
+        [Description("Maximum notes to return, 1-200. Defaults to 50.")] int limit = 50)
+    {
+        var graph = LoadGraph();
+        IEnumerable<GraphNote> notes = graph.Notes;
+
+        var prefix = LinkGraph.NormalizePath(folder ?? "").Trim('/');
+        if (prefix.Length > 0)
+            notes = notes.Where(n => n.Path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase));
+
+        var filtered = notes.ToList();
+        offset = Math.Max(0, offset);
+        var page = filtered.Skip(offset).Take(Math.Clamp(limit, 1, 200)).Select(Summarize).ToList();
+
+        return new NoteList(filtered.Count, offset, page);
+    }
+
+    private LinkGraph LoadGraph() =>
+        new LinkGraphStore(fileSystem).Load(corpus.IndexDir.Path)
+        ?? throw new McpException("This corpus has not been indexed yet. Run `corpus index` in the corpus folder.");
+
+    private static GraphNote ResolveOrThrow(LinkGraph graph, string reference)
+    {
+        if (string.IsNullOrWhiteSpace(reference))
+            throw new McpException("Note is empty.");
+
+        var resolution = graph.ResolveNote(reference);
+        return resolution.Status switch
+        {
+            LinkStatus.Resolved => graph.FindNote(resolution.Path!)!,
+            LinkStatus.Ambiguous => throw new McpException(
+                $"\"{reference}\" matches more than one note: {string.Join(", ", resolution.Candidates)}. " +
+                "Use one of these paths instead."),
+            _ => throw new McpException($"No note found for \"{reference}\". Try search or list_notes.")
+        };
+    }
+
+    /// <summary>
+    /// Graph paths are already corpus-relative, but check anyway so a hand-edited
+    /// graph.json can never make read_note open a file outside the corpus.
+    /// </summary>
+    private string GetFullPathInsideCorpus(string relativePath)
+    {
+        var root = Path.GetFullPath(corpus.Root);
+        var fullPath = Path.GetFullPath(fileSystem.PathCombine(root, relativePath));
+        var rootWithSeparator = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+
+        if (!fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase) ||
+            !fullPath.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new McpException($"Refusing to read {relativePath}: it is not a note inside the corpus.");
+        }
+
+        return fullPath;
+    }
+
+    private static int CountBacklinkSources(LinkGraph graph, string path) =>
+        graph.Backlinks(path).Select(l => l.Source).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+    private static string TitleOf(LinkGraph graph, string path) => graph.FindNote(path)?.Title ?? path;
+
+    private static NoteSummary Summarize(GraphNote note) => new(note.Path, note.Title);
+
+    internal static string FormatSnippet(string snippet)
+    {
+        if (string.IsNullOrWhiteSpace(snippet))
+            return "";
+
+        // The highlighter marks matched terms with <b>; markdown bold reads naturally to a model.
+        var text = snippet.Replace("<b>", "**").Replace("</b>", "**");
+        return WhitespaceRegex().Replace(text, " ").Trim();
+    }
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRegex();
+}

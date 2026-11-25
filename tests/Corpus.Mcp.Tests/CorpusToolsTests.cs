@@ -1,0 +1,183 @@
+using ModelContextProtocol;
+
+namespace Corpus.Mcp.Tests;
+
+public sealed class CorpusToolsTests : IDisposable
+{
+    private readonly TestCorpus _corpus = TestCorpus.Sample();
+
+    public void Dispose() => _corpus.Dispose();
+
+    [Fact]
+    public void Search_ReturnsRankedMatchesWithSnippetsAndBacklinkCounts()
+    {
+        var result = _corpus.Tools().Search("events");
+
+        var match = Assert.Single(result.Matches);
+        Assert.Equal(1, match.Rank);
+        Assert.Equal("Event Sourcing.md", match.Path);
+        Assert.Equal("Event Sourcing", match.Title);
+        Assert.Contains("**events**", match.Snippet);
+        Assert.Equal(2, match.BacklinkCount);
+    }
+
+    [Fact]
+    public void Search_HonorsLimit()
+    {
+        var result = _corpus.Tools().Search("index OR cqrs OR orleans", limit: 2);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal([1, 2], result.Matches.Select(m => m.Rank));
+    }
+
+    [Fact]
+    public void Search_EmptyQuery_IsAnError()
+    {
+        var ex = Assert.Throws<McpException>(() => _corpus.Tools().Search("  "));
+        Assert.Equal("Query is empty.", ex.Message);
+    }
+
+    [Fact]
+    public void Tools_BeforeIndexing_TellTheUserToIndex()
+    {
+        using var unindexed = new TestCorpus().Write("a.md", "# A");
+
+        var ex = Assert.Throws<McpException>(() => unindexed.Tools().Search("a"));
+        Assert.Contains("corpus index", ex.Message);
+    }
+
+    [Fact]
+    public void ReadNote_ByAlias_ReturnsMetadataAndBodyWithoutFrontMatter()
+    {
+        var note = _corpus.Tools().ReadNote("actors");
+
+        Assert.Equal("orleans.md", note.Path);
+        Assert.Equal("Orleans", note.Title);
+        Assert.Equal(["dotnet", "actors"], note.Tags);
+        Assert.Equal(["Actors"], note.Aliases);
+        Assert.StartsWith("# Orleans", note.Markdown);
+        Assert.DoesNotContain("aliases:", note.Markdown);
+        Assert.Equal(2, note.OutgoingLinkCount);
+        Assert.Equal(1, note.BacklinkCount);
+        Assert.False(note.Truncated);
+    }
+
+    [Fact]
+    public void ReadNote_ByPathWithBackslashes()
+    {
+        Assert.Equal("work/cqrs.md", _corpus.Tools().ReadNote(@"work\cqrs.md").Path);
+    }
+
+    [Fact]
+    public void ReadNote_Ambiguous_ListsCandidates()
+    {
+        var ex = Assert.Throws<McpException>(() => _corpus.Tools().ReadNote("index"));
+
+        Assert.Contains("home/index.md", ex.Message);
+        Assert.Contains("work/index.md", ex.Message);
+    }
+
+    [Fact]
+    public void ReadNote_CannotReachFilesOutsideTheCorpus()
+    {
+        File.WriteAllText(Path.Combine(_corpus.Root, "..", "secret.md"), "# Secret");
+
+        Assert.Throws<McpException>(() => _corpus.Tools().ReadNote("../secret.md"));
+        Assert.Throws<McpException>(() => _corpus.Tools().ReadNote("/etc/passwd"));
+    }
+
+    [Fact]
+    public void ReadNote_RefusesTamperedGraphPaths()
+    {
+        File.WriteAllText(Path.Combine(_corpus.Root, "..", "secret.md"), "# Secret");
+        File.WriteAllText(_corpus.GraphPath,
+            "{\"version\":1,\"notes\":[{\"path\":\"../secret.md\",\"title\":\"Secret\",\"id\":null,\"aliases\":[]}],\"links\":[]}");
+
+        var ex = Assert.Throws<McpException>(() => _corpus.Tools().ReadNote("../secret.md"));
+        Assert.Contains("not a note inside the corpus", ex.Message);
+    }
+
+    [Fact]
+    public void ReadNote_DeletedSinceIndexing_SaysToReindex()
+    {
+        File.Delete(Path.Combine(_corpus.Root, "orleans.md"));
+
+        var ex = Assert.Throws<McpException>(() => _corpus.Tools().ReadNote("orleans"));
+        Assert.Contains("corpus index", ex.Message);
+    }
+
+    [Fact]
+    public void ReadNote_TruncatesVeryLargeNotes()
+    {
+        _corpus.Write("big.md", "# Big\n\n" + new string('x', CorpusTools.MaxNoteCharacters + 10)).Index();
+
+        var note = _corpus.Tools().ReadNote("big");
+
+        Assert.True(note.Truncated);
+        Assert.Equal(CorpusTools.MaxNoteCharacters, note.Markdown.Length);
+    }
+
+    [Fact]
+    public void Links_ReportsResolvedBrokenAndAmbiguous()
+    {
+        var result = _corpus.Tools().Links("cqrs");
+
+        Assert.Equal("work/cqrs.md", result.Note.Path);
+        Assert.Equal(["Event Sourcing.md", "orleans.md"], result.Resolved.Select(n => n.Path));
+        var ambiguous = Assert.Single(result.Unresolved);
+        Assert.Equal("[[index]]", ambiguous.Link);
+        Assert.Equal("ambiguous", ambiguous.Status);
+        Assert.Equal(["home/index.md", "work/index.md"], ambiguous.Candidates);
+
+        var broken = Assert.Single(_corpus.Tools().Links("orleans").Unresolved);
+        Assert.Equal("broken", broken.Status);
+    }
+
+    [Fact]
+    public void Backlinks_OneEntryPerSource_WithLinkText()
+    {
+        var result = _corpus.Tools().Backlinks("event-sourcing");
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal(["orleans.md", "work/cqrs.md"], result.Sources.Select(s => s.Path));
+        Assert.Equal(["[[event-sourcing#replay]]"], result.Sources[0].Links);
+        Assert.Equal(["[[Event Sourcing|ES]]"], result.Sources[1].Links);
+    }
+
+    [Fact]
+    public void ListNotes_FiltersByFolderAndPages()
+    {
+        var tools = _corpus.Tools();
+
+        var all = tools.ListNotes();
+        Assert.Equal(5, all.Total);
+        Assert.Equal("Event Sourcing.md", all.Notes[0].Path);
+
+        var work = tools.ListNotes(folder: "work/");
+        Assert.Equal(["work/cqrs.md", "work/index.md"], work.Notes.Select(n => n.Path));
+
+        var page = tools.ListNotes(offset: 3, limit: 1);
+        Assert.Equal(5, page.Total);
+        Assert.Equal(3, page.Offset);
+        Assert.Single(page.Notes);
+    }
+
+    [Fact]
+    public void Tools_PickUpReindexWithoutRestart()
+    {
+        var tools = _corpus.Tools();
+        Assert.Single(tools.Links("orleans").Unresolved);
+
+        _corpus.Write("missing.md", "# Missing").Index();
+
+        Assert.Empty(tools.Links("orleans").Unresolved);
+    }
+
+    [Theory]
+    [InlineData("a <b>term</b>\n\n  more", "a **term** more")]
+    [InlineData("", "")]
+    public void FormatSnippet(string input, string expected)
+    {
+        Assert.Equal(expected, CorpusTools.FormatSnippet(input));
+    }
+}

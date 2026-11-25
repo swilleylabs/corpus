@@ -92,11 +92,9 @@ internal sealed class LinkGraphCommandSupport(IConsole console, IFileSystem file
 
     private int FindByName(LinkGraph graph, string name, out GraphNote? note)
     {
-        note = graph.FindNote(name);
-        if (note is not null)
-            return 0;
+        note = null;
 
-        var resolution = new LinkResolver(graph.Notes).Resolve(name);
+        var resolution = graph.ResolveNote(name);
         switch (resolution.Status)
         {
             case LinkStatus.Resolved:

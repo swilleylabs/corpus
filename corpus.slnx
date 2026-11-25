@@ -8,11 +8,13 @@
     <Project Path="src/Corpus.Engine.Lucene/Corpus.Engine.Lucene.csproj" />
     <Project Path="src/Corpus.Engine/Corpus.Engine.csproj" />
     <Project Path="src/Corpus.MAUI/Corpus.MAUI.csproj" />
+    <Project Path="src/Corpus.Mcp/Corpus.Mcp.csproj" />
     <Project Path="src/Corpus.WebUI/Corpus.WebUI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Corpus.Cli.Tests/Corpus.Cli.Tests.csproj" />
     <Project Path="tests/Corpus.Core.Tests/Corpus.Core.Tests.csproj" />
     <Project Path="tests/Corpus.Engine.Lucene.Tests/Corpus.Engine.Lucene.Tests.csproj" />
+    <Project Path="tests/Corpus.Mcp.Tests/Corpus.Mcp.Tests.csproj" />
   </Folder>
 </Solution>
