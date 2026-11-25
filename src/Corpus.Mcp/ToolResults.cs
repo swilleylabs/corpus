@@ -12,7 +12,12 @@ public sealed record SearchMatch(
     string Snippet,
     int BacklinkCount);
 
-public sealed record SearchResult(string Query, int Count, IReadOnlyList<SearchMatch> Matches);
+/// <summary><see cref="Fuzzy"/> is true when nothing matched exactly and these are close (typo-tolerant) matches.</summary>
+public sealed record SearchResult(string Query, int Count, bool Fuzzy, IReadOnlyList<SearchMatch> Matches);
+
+public sealed record RelatedNote(int Rank, string Path, string Title, double Score, int BacklinkCount);
+
+public sealed record RelatedResult(NoteSummary Note, int Count, IReadOnlyList<RelatedNote> Related);
 
 public sealed record NoteContent(
     string Path,

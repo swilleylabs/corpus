@@ -58,6 +58,12 @@ public class SearchCommand(
                 .Take(5)
                 .ToList();
 
+            if (ordered.Any(r => r.Fuzzy))
+            {
+                console.WriteLine("No exact matches — showing close matches (allowing for typos):");
+                console.WriteLine("");
+            }
+
             for (int i = 0; i < ordered.Count; i++)
             {
                 var r = ordered[i];
@@ -70,10 +76,15 @@ public class SearchCommand(
             console.WriteLine($"─── {ordered.Count} result(s) — use `corpus open <n>` to open ───");
 
 
-            var lastSearchPath = fileSystem.PathCombine(findResult.CacheDir.Path, "last_search.txt");
+            var lastSearchPath = fileSystem.PathCombine(findResult.CacheDir.Path, Constants.LastSearchFileName);
             fileSystem.WriteAllLines(lastSearchPath, ordered.Select(r => r.Path));
 
             return 0;
+        }
+        catch (IndexOutOfDateException ex)
+        {
+            console.WriteLineError(ex.Message);
+            return 6;
         }
         catch (UnauthorizedAccessException ex)
         {

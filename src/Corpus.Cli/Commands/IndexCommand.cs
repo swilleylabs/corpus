@@ -31,6 +31,12 @@ public class IndexCommand(
             var stopwatch = Stopwatch.StartNew();
             
             var force = args.Last().EndsWith("--force");
+            if (!force && engine.NeedsRebuild(findResult.IndexDir.Path))
+            {
+                console.WriteLineInfo("The search index was built by an older version of Corpus. Rebuilding it.");
+                force = true;
+            }
+
             if (force)
             {
                 fileSystem.DeleteDirectory(findResult.IndexDir.Path, true);
