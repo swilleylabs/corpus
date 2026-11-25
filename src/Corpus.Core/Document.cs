@@ -1,4 +1,6 @@
 ﻿using System.Text.RegularExpressions;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace Corpus.Core;
 
@@ -45,6 +47,30 @@ public record CorpusDocumentContent
         }
 
         return "Untitled";
+    }
+
+    /// <summary>
+    /// Section headings (levels 2-6) in document order. The level-1 heading is the
+    /// title and is left out. Headings inside code blocks don't count.
+    /// </summary>
+    public IReadOnlyList<string> GetHeadings()
+    {
+        if (string.IsNullOrWhiteSpace(MarkdownBody))
+            return [];
+
+        return Markdig.Markdown.Parse(MarkdownBody)
+            .Descendants<HeadingBlock>()
+            .Where(h => h.Level >= 2 && h.Inline is not null)
+            .Select(h => string.Concat(h.Inline!.Descendants<LeafInline>().Select(InlineText)).Trim())
+            .Where(text => text.Length > 0)
+            .ToList();
+
+        static string InlineText(LeafInline inline) => inline switch
+        {
+            LiteralInline literal => literal.Content.ToString(),
+            CodeInline code => code.Content,
+            _ => ""
+        };
     }
 
     public IReadOnlyCollection<string> GetOutgoingLinks() =>
@@ -100,22 +126,11 @@ public record CorpusDocumentContent
 
     private readonly string _html;
 
-    private string RemoveTitleFromHtml()
-    {
-        string pattern = @"<h1\b[^>]*>(.*?)<\/h1>";
-        string title = "";
+    private static readonly Regex FirstH1Regex = new(@"<h1\b[^>]*>.*?</h1>", RegexOptions.Singleline);
 
-        Match match = Regex.Match(_html, pattern);
-        if (match.Success)
-        {
-            title = match.Groups[1].Value;
-        }
-
-        if (string.IsNullOrEmpty(title))
-            return _html;
-
-        return _html.Replace(title, "");
-    }
+    // Removes only the title heading element. Replacing the title text everywhere
+    // would also delete every mention of the title from the body.
+    private string RemoveTitleFromHtml() => FirstH1Regex.Replace(_html, string.Empty, 1);
 }
 
 public class DocumentMeta

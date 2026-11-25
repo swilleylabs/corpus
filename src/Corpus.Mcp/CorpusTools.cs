@@ -39,9 +39,9 @@ public sealed partial class CorpusTools(
 
         var graph = LoadGraph();
         if (graph.Notes.Count == 0)
-            return new SearchResult(query, 0, []);
+            return new SearchResult(query, 0, false, []);
 
-        var hits = engine.Search(new SearchQuery(query), corpus.IndexDir.Path)
+        var hits = WithIndex(() => engine.Search(new SearchQuery(query), corpus.IndexDir.Path))
             .OrderByDescending(h => h.Score)
             .ThenBy(h => h.Path, StringComparer.OrdinalIgnoreCase)
             .Take(Math.Clamp(limit, 1, 50))
@@ -59,7 +59,45 @@ public sealed partial class CorpusTools(
                 CountBacklinkSources(graph, path));
         }).ToList();
 
-        return new SearchResult(query, matches.Count, matches);
+        return new SearchResult(query, matches.Count, hits.Any(h => h.Fuzzy), matches);
+    }
+
+    [McpServerTool(Name = "related_notes", Title = "Related notes",
+        ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Finds notes whose wording is most similar to a note, whether or not they link to it. " +
+                 "Useful for discovering connections the links don't show. Similarity is based on shared " +
+                 "distinctive words, not meaning.")]
+    public RelatedResult RelatedNotes(
+        [Description("Path, filename, title, or alias of the note.")] string note,
+        [Description("Maximum notes to return, 1-25. Defaults to 5.")] int limit = 5)
+    {
+        var graph = LoadGraph();
+        var source = ResolveOrThrow(graph, note);
+
+        var hits = WithIndex(() => engine.Related(source.Path, Math.Clamp(limit, 1, 25), corpus.IndexDir.Path));
+        var related = hits.Select((hit, i) => new RelatedNote(
+                i + 1,
+                LinkGraph.NormalizePath(hit.Path),
+                hit.Title,
+                Math.Round(hit.Score, 4),
+                CountBacklinkSources(graph, LinkGraph.NormalizePath(hit.Path))))
+            .ToList();
+
+        return new RelatedResult(Summarize(source), related.Count, related);
+    }
+
+    /// <summary>Turns an out-of-date index into a message the client can act on.</summary>
+    private static T WithIndex<T>(Func<T> query)
+    {
+        try
+        {
+            return query();
+        }
+        catch (IndexOutOfDateException ex)
+        {
+            throw new McpException(ex.Message);
+        }
     }
 
     [McpServerTool(Name = "read_note", Title = "Read a note",

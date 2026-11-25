@@ -13,7 +13,9 @@ public sealed class CorpusToolsTests : IDisposable
     {
         var result = _corpus.Tools().Search("events");
 
-        var match = Assert.Single(result.Matches);
+        // Stemming also matches "[[event-sourcing...]]" in orleans.md, but the note
+        // about event sourcing ranks first.
+        var match = result.Matches[0];
         Assert.Equal(1, match.Rank);
         Assert.Equal("Event Sourcing.md", match.Path);
         Assert.Equal("Event Sourcing", match.Title);
@@ -28,6 +30,53 @@ public sealed class CorpusToolsTests : IDisposable
 
         Assert.Equal(2, result.Count);
         Assert.Equal([1, 2], result.Matches.Select(m => m.Rank));
+    }
+
+    [Fact]
+    public void Search_MatchesWordForms_AndIsNotFuzzy()
+    {
+        var result = _corpus.Tools().Search("event");
+
+        Assert.False(result.Fuzzy);
+        Assert.Contains(result.Matches, m => m.Path == "Event Sourcing.md");
+    }
+
+    [Fact]
+    public void Search_Typo_ReturnsCloseMatchesFlaggedFuzzy()
+    {
+        var result = _corpus.Tools().Search("orleens");
+
+        Assert.True(result.Fuzzy);
+        Assert.Equal("orleans.md", Assert.Single(result.Matches).Path);
+    }
+
+    [Fact]
+    public void Search_OldIndexFormat_TellsTheUserToReindex()
+    {
+        File.WriteAllText(Path.Combine(_corpus.Corpus.IndexDir.Path, "format.txt"), "corpus-lucene-1");
+
+        var ex = Assert.Throws<McpException>(() => _corpus.Tools().Search("events"));
+        Assert.Contains("corpus index", ex.Message);
+        Assert.Throws<McpException>(() => _corpus.Tools().RelatedNotes("orleans"));
+    }
+
+    [Fact]
+    public void RelatedNotes_ReturnsSimilarNotesWithBacklinkCounts()
+    {
+        var result = _corpus.Tools().RelatedNotes("Actors", limit: 3);
+
+        Assert.Equal("orleans.md", result.Note.Path);
+        Assert.DoesNotContain(result.Related, r => r.Path == "orleans.md");
+        Assert.InRange(result.Count, 1, 3);
+        Assert.Equal(Enumerable.Range(1, result.Count), result.Related.Select(r => r.Rank));
+        var eventSourcing = Assert.Single(result.Related, r => r.Path == "Event Sourcing.md");
+        Assert.Equal(2, eventSourcing.BacklinkCount);
+    }
+
+    [Fact]
+    public void RelatedNotes_UnknownNote_IsAnError()
+    {
+        Assert.Throws<McpException>(() => _corpus.Tools().RelatedNotes("nope"));
     }
 
     [Fact]

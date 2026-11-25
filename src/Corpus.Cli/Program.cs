@@ -20,6 +20,7 @@ var commands = new List<ICommand>
     new WatchCommand(console, fileSystem),
     new LinksCommand(console, fileSystem),
     new BacklinksCommand(console, fileSystem),
+    new RelatedCommand(console, fileSystem, engine),
     new McpCommand(fileSystem)
 };
 

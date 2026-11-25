@@ -162,6 +162,29 @@ public class IndexCommandTests
     }
 
     [Fact]
+    public void Execute_RebuildsAutomatically_WhenIndexFormatIsOld()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        engine.NeedsRebuild(TestPaths.IndexPath).Returns(true);
+        var hashes = new List<string>();
+        engine.When(x => x.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()))
+            .Do(call => hashes.Add(call.ArgAt<string>(2)));
+        var file = Path.Combine(TestPaths.Root, "a.md");
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories).Returns([file]);
+        fileSystem.ReadAllText(file).Returns("---\ncreatedAt: 2024-01-01\n---\n# A");
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        var result = sut.Execute(["index"]);
+
+        Assert.Equal(0, result);
+        console.Received(1).WriteLineInfo(Arg.Is<string>(m => m.Contains("older version")));
+        fileSystem.Received(1).DeleteDirectory(TestPaths.IndexPath, true);
+        Assert.Equal([""], hashes); // forced: every file re-indexed
+    }
+
+    [Fact]
     public void Execute_ReturnsFive_WhenUnauthorizedAccessOccurs()
     {
         var console = Substitute.For<IConsole>();
