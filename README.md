@@ -135,6 +135,8 @@ corpus related event-sourcing
 | `corpus backlinks <note \| n>` | Notes that link to a note |
 | `corpus related <note \| n>` | Notes whose wording is most similar to a note |
 | `corpus watch [--limit <n>]` | Keep the index and link graph up to date as notes change. Never modifies notes |
+| `corpus doctor` | Check for problems (stale index, broken or ambiguous links, untitled notes, editor setup) and say how to fix each. Exits 1 if it finds any |
+| `corpus stats` | Overview: notes, words, tags, links, orphans, most-linked notes, and index status |
 | `corpus mcp [--root <folder>]` | Run the read-only MCP server over stdio |
 
 `<note>` can be a path, filename, title, or alias, matched the same way as `[[links]]`. A number picks from the last list printed by `search`, `links`, `backlinks`, or `related`, so `corpus open <n>` works after any of them.
@@ -280,6 +282,7 @@ Done:
 * Fast incremental indexing
 * Deleted and renamed notes drop out of search on the next index
 * `corpus watch` re-indexes as you edit
+* Health checks and an overview in the CLI (`doctor`, `stats`)
 * Link graph with backlinks, broken and ambiguous link reporting
 * Search that handles word forms and typos
 * Deterministic ranking with explainability
@@ -288,7 +291,6 @@ Done:
 
 Next:
 
-* Health checks in the CLI (`doctor`, `stats`)
 * Note type and recency in ranking
 * An installable `corpus` command
 * Optional read-only GUI for browsing the corpus, inspecting backlinks, and seeing why notes rank the way they do

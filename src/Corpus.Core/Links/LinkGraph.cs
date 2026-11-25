@@ -58,6 +58,19 @@ public sealed class LinkGraph
     public IReadOnlyList<GraphLink> Backlinks(string path) =>
         Links.Where(l => l.Status == LinkStatus.Resolved && PathEquals(l.Target, path)).ToList();
 
+    /// <summary>
+    /// Number of distinct notes with a resolved link to each note. Notes nothing links
+    /// to are absent. A note linking several times counts once.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> BacklinkCounts() =>
+        Links
+            .Where(l => l.Status == LinkStatus.Resolved && l.Target is not null)
+            .GroupBy(l => NormalizePath(l.Target!), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(l => l.Source).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Every link written in <paramref name="path"/>, in any status.</summary>
     public IReadOnlyList<GraphLink> OutgoingLinks(string path) =>
         Links.Where(l => PathEquals(l.Source, path)).ToList();

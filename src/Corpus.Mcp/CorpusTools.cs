@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text.RegularExpressions;
 using Corpus.Core;
+using Corpus.Core.Health;
 using Corpus.Core.IO;
 using Corpus.Core.Links;
 using Corpus.Core.Search;
@@ -213,64 +214,35 @@ public sealed partial class CorpusTools(
                  "find where new notes belong, and to tell whether search results may be out of date.")]
     public CorpusInfo CorpusInfo()
     {
-        var graph = LoadGraph();
-
-        var problems = graph.Links.Where(l => l.Status != LinkStatus.Resolved).ToList();
-        var resolved = graph.Links.Count - problems.Count;
-        var broken = problems.Count(l => l.Status == LinkStatus.Broken);
-
-        var linked = graph.Links
-            .Where(l => l.Status == LinkStatus.Resolved)
-            .SelectMany(l => new[] { l.Source, l.Target! })
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var orphans = graph.Notes.Where(n => !linked.Contains(n.Path)).Select(n => n.Path).ToList();
+        LoadGraph(); // same "not indexed yet" error as the other tools
+        var report = new CorpusHealth(fileSystem, engine, markdownParser).Inspect(corpus, readNotes: false);
+        var problems = report.BrokenLinks.Concat(report.AmbiguousLinks)
+            .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(l => l.Raw, StringComparer.Ordinal)
+            .ToList();
+        var index = report.Index;
 
         return new CorpusInfo(
-            Path.GetFullPath(corpus.Root),
-            graph.Notes.Count,
-            resolved,
-            broken,
-            problems.Count - broken,
+            report.Root,
+            report.Graph!.Notes.Count,
+            report.ResolvedLinkCount,
+            report.BrokenLinks.Count,
+            report.AmbiguousLinks.Count,
             problems.Take(InfoListLimit)
                 .Select(l => new LinkProblem(l.Source, l.Raw, l.Status.ToString().ToLowerInvariant(), l.Candidates))
                 .ToList(),
-            orphans.Count,
-            orphans.Take(InfoListLimit).ToList(),
-            GetIndexStatus(graph),
+            report.Orphans.Count,
+            report.Orphans.Take(InfoListLimit).ToList(),
+            new IndexStatus(
+                index.IndexedAtUtc,
+                index.UpToDate,
+                index.Changed.Count,
+                index.Changed.Take(InfoListLimit).ToList(),
+                index.NotIndexed.Count,
+                index.NotIndexed.Take(InfoListLimit).ToList(),
+                index.MissingFromDisk.Count,
+                index.MissingFromDisk.Take(InfoListLimit).ToList()),
             InfoListLimit);
-    }
-
-    /// <summary>Compares notes on disk with the last index, using the graph file's write time.</summary>
-    private IndexStatus GetIndexStatus(LinkGraph graph)
-    {
-        var graphPath = new LinkGraphStore(fileSystem).GetPath(corpus.IndexDir.Path);
-        var indexedAt = fileSystem.FileExists(graphPath) ? fileSystem.GetLastWriteTimeUtc(graphPath) : (DateTime?)null;
-
-        var indexed = graph.Notes.Select(n => n.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var onDisk = NoteFiles.Find(fileSystem, corpus.Root)
-            .Select(LinkGraph.NormalizePath)
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var onDiskSet = onDisk.ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var notIndexed = onDisk.Where(p => !indexed.Contains(p)).ToList();
-        var missing = graph.Notes.Select(n => n.Path).Where(p => !onDiskSet.Contains(p)).ToList();
-        var changed = indexedAt is null
-            ? []
-            : onDisk
-                .Where(p => indexed.Contains(p) &&
-                            fileSystem.GetLastWriteTimeUtc(fileSystem.PathCombine(corpus.Root, p)) > indexedAt)
-                .ToList();
-
-        return new IndexStatus(
-            indexedAt,
-            changed.Count == 0 && notIndexed.Count == 0 && missing.Count == 0,
-            changed.Count,
-            changed.Take(InfoListLimit).ToList(),
-            notIndexed.Count,
-            notIndexed.Take(InfoListLimit).ToList(),
-            missing.Count,
-            missing.Take(InfoListLimit).ToList());
     }
 
     private LinkGraph LoadGraph() =>
@@ -313,7 +285,7 @@ public sealed partial class CorpusTools(
     }
 
     private static int CountBacklinkSources(LinkGraph graph, string path) =>
-        graph.Backlinks(path).Select(l => l.Source).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        graph.BacklinkCounts().GetValueOrDefault(LinkGraph.NormalizePath(path));
 
     private static string TitleOf(LinkGraph graph, string path) => graph.FindNote(path)?.Title ?? path;
 

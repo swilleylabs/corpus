@@ -37,7 +37,7 @@ public static class SearchRanker
     /// </summary>
     public static IReadOnlyList<RankedHit> Rank(IEnumerable<SearchHit> hits, LinkGraph? graph)
     {
-        var backlinkCounts = graph is null ? null : CountBacklinkSources(graph);
+        var backlinkCounts = graph?.BacklinkCounts();
 
         return hits
             .Select(hit =>
@@ -50,14 +50,4 @@ public static class SearchRanker
             .ThenBy(r => r.Path, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
-
-    /// <summary>Number of distinct notes with a resolved link to each note.</summary>
-    private static Dictionary<string, int> CountBacklinkSources(LinkGraph graph) =>
-        graph.Links
-            .Where(l => l.Status == LinkStatus.Resolved && l.Target is not null)
-            .GroupBy(l => l.Target!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                g => g.Key,
-                g => g.Select(l => l.Source).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
-                StringComparer.OrdinalIgnoreCase);
 }
