@@ -1,5 +1,7 @@
 ﻿using Corpus.Core;
 using Corpus.Core.IO;
+using Corpus.Core.Links;
+using Corpus.Core.Search;
 
 namespace Corpus.Cli.Commands;
 
@@ -18,11 +20,13 @@ public class SearchCommand(
         if (args.Length == 0)
         {
             console.WriteLineError("Missing query.");
-            console.WriteLineError("Usage: corpus search \"query\"");
+            console.WriteLineError("Usage: corpus search \"query\" [--explain]");
             return 2;
         }
 
-        var query = string.Join(" ", args[1..]).Trim();
+        var queryArgs = args.Skip(1).ToList();
+        var explain = queryArgs.RemoveAll(a => a == "--explain") > 0;
+        var query = string.Join(" ", queryArgs).Trim();
         if (string.IsNullOrWhiteSpace(query))
         {
             console.WriteLineError("Query is empty.");
@@ -51,14 +55,11 @@ public class SearchCommand(
                 return 0;
             }
 
-            // Sort by match count desc, then by path asc for determinism
-            var ordered = results
-                .OrderByDescending(r => r.Score)
-                .ThenBy(r => r.Path, StringComparer.OrdinalIgnoreCase)
-                .Take(5)
-                .ToList();
+            // Text relevance boosted by backlinks; a missing or old graph means text-only ranking.
+            var graph = new LinkGraphStore(fileSystem).Load(findResult.IndexDir.Path);
+            var ordered = SearchRanker.Rank(results, graph).Take(5).ToList();
 
-            if (ordered.Any(r => r.Fuzzy))
+            if (ordered.Any(r => r.Hit.Fuzzy))
             {
                 console.WriteLine("No exact matches — showing close matches (allowing for typos):");
                 console.WriteLine("");
@@ -67,9 +68,18 @@ public class SearchCommand(
             for (int i = 0; i < ordered.Count; i++)
             {
                 var r = ordered[i];
-                console.WriteLine($"[{i + 1}] {r.Title}  ({r.Score:F2})");
+                var backlinks = r.BacklinkCount switch
+                {
+                    0 => "",
+                    1 => " · 1 backlink",
+                    var n => $" · {n} backlinks"
+                };
+
+                console.WriteLine($"[{i + 1}] {r.Hit.Title}  ({r.Score:F2}{backlinks})");
                 console.WriteLine($"    {r.Path}");
-                console.WriteLine($"    {FormatSnippetForConsole(r.Snippet)}");
+                if (explain)
+                    console.WriteLine($"    {r.Explain()}");
+                console.WriteLine($"    {FormatSnippetForConsole(r.Hit.Snippet)}");
                 console.WriteLine("");
             }
 

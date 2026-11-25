@@ -4,11 +4,14 @@ namespace Corpus.Mcp;
 
 public sealed record NoteSummary(string Path, string Title);
 
+/// <summary><see cref="Score"/> = <see cref="TextScore"/> × <see cref="LinkBoost"/>; the boost comes from <see cref="BacklinkCount"/>.</summary>
 public sealed record SearchMatch(
     int Rank,
     string Path,
     string Title,
     double Score,
+    double TextScore,
+    double LinkBoost,
     string Snippet,
     int BacklinkCount);
 
