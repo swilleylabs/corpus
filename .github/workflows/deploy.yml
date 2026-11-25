@@ -1,13 +1,20 @@
 name: Main Deploy
 
+# Publishing a GitHub release (tag like v1.1.0) builds, tests, and publishes every
+# package at that version: the libraries and the `corpus` tool to nuget.org, and the
+# tool package as a release asset.
+
 on:
   release:
     types:
       - published
 
+permissions:
+  contents: write # upload the tool package to the release
+
 jobs:
   publish_nuget:
-    name: Build and Push to Nuget
+    name: Test, pack, and publish
     runs-on: ubuntu-latest
     steps:
     - name: Checkout code
@@ -18,20 +25,33 @@ jobs:
       with:
         dotnet-version: '10.0.x'
 
-    - name: Restore dependencies
-      run: dotnet restore
+    # v1.1.0 -> 1.1.0. NuGet already has 1.0.0, so tags must be above it.
+    - name: Version from release tag
+      run: |
+        version="${GITHUB_REF_NAME#v}"
+        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          echo "Release tag '$GITHUB_REF_NAME' isn't a version like v1.1.0" >&2
+          exit 1
+        fi
+        echo "VERSION=$version" >> "$GITHUB_ENV"
 
-    - name: Build all projects
-      run: dotnet build -c Release --no-restore
+    # Only the projects that ship and their tests: the GUI projects need MAUI workloads.
+    - name: Test
+      run: |
+        for project in tests/Corpus.Core.Tests tests/Corpus.Cli.Tests tests/Corpus.Engine.Lucene.Tests tests/Corpus.Mcp.Tests; do
+          dotnet test "$project" -c Release
+        done
 
-    - name: Pack Corpus.Core
-      run: dotnet pack src/Corpus.Core/Corpus.Core.csproj -c Release --no-build -o ./nupkg
+    - name: Pack
+      run: |
+        for project in src/Corpus.Core src/Corpus.Engine.Lucene src/Corpus.Application src/Corpus.Cli; do
+          dotnet pack "$project" -c Release -o ./nupkg -p:Version="$VERSION"
+        done
 
-    - name: Pack Corpus.Engine.Lucene
-      run: dotnet pack src/Corpus.Engine.Lucene/Corpus.Engine.Lucene.csproj -c Release --no-build -o ./nupkg
-
-    - name: Pack Corpus.Application
-      run: dotnet pack src/Corpus.Application/Corpus.Application.csproj -c Release --no-build -o ./nupkg
+    - name: Attach the tool package to the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release upload "$GITHUB_REF_NAME" "./nupkg/SwilleyLabs.Corpus.$VERSION.nupkg" --clobber
 
     - name: Push all packages to NuGet
-      run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+      run: dotnet nuget push "./nupkg/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate

@@ -236,6 +236,7 @@ internal sealed class FileSystemInCorpus(IFileSystem inner, string root) : IFile
     public string ReadAllText(string filePath) => inner.ReadAllText(filePath);
     public string[] ReadAllLines(string filePath) => inner.ReadAllLines(filePath);
     public void WriteAllText(string filePath, string content) => inner.WriteAllText(filePath, content);
+    public void WriteAllTextAtomic(string filePath, string content) => inner.WriteAllTextAtomic(filePath, content);
     public void WriteAllLines(string filePath, IEnumerable<string> contents) => inner.WriteAllLines(filePath, contents);
     public void DeleteFile(string filePath) => inner.DeleteFile(filePath);
     public void CreateDirectory(string path) => inner.CreateDirectory(path);

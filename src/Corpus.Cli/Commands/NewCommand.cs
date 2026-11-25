@@ -59,9 +59,19 @@ public class NewCommand(
         var document = new CorpusDocument(relativePath, new CorpusDocumentContent(fullMarkdown, markdownParser));
 
         fileSystem.WriteAllText(filePath, document.Content.Value);
-        engine.Index(document, findResult.IndexDir.Path, "");
-
         console.WriteLine($"Created {relativePath}");
+
+        try
+        {
+            engine.Index(document, findResult.IndexDir.Path, "");
+        }
+        catch (IndexOutOfDateException)
+        {
+            // The note exists; only search is behind. Adding to an old-format index isn't allowed.
+            console.WriteLineWarning("The search index was built by an older version of Corpus, so the note " +
+                                     "isn't searchable yet. Run `corpus index` to rebuild it.");
+        }
+
         return 0;
     }
 

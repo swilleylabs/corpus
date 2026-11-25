@@ -12,6 +12,12 @@ public interface IFileSystem
     string ReadAllText(string filePath);
     string[] ReadAllLines(string filePath);
     void WriteAllText(string filePath, string content);
+
+    /// <summary>
+    /// Writes the file so concurrent readers see either the old content or the new,
+    /// never an empty or partial file: write a temporary file next to it, then rename.
+    /// </summary>
+    void WriteAllTextAtomic(string filePath, string content);
     void WriteAllLines(string filePath, IEnumerable<string> contents);
     void DeleteFile(string filePath);
     void CreateDirectory(string path);
@@ -97,6 +103,36 @@ public class FileSystem : IFileSystem
     public void WriteAllText(string filePath, string content)
     {
         File.WriteAllText(filePath, content);
+    }
+
+    public void WriteAllTextAtomic(string filePath, string content)
+    {
+        // A unique name, so two writers (say `corpus index` and `corpus watch`) never share a temp file.
+        var tempPath = $"{filePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(tempPath, content);
+
+            // rename(2) replaces atomically on macOS and Linux. Windows refuses while another
+            // process has the target open for reading, so retry briefly there.
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(tempPath, filePath, overwrite: true);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 20)
+                {
+                    Thread.Sleep(25);
+                }
+            }
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
     }
 
     public void WriteAllLines(string filePath, IEnumerable<string> contents)

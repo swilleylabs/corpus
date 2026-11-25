@@ -15,22 +15,16 @@ Corpus calls no model and makes no network calls. The only place your note text 
 
 ## Setup
 
-### 1. Index your notes
+### 1. Install Corpus and index your notes
 
-From this repository:
-
-```bash
-dotnet build src/Corpus.Cli
-```
-
-Then, in your notes folder (once per corpus):
+Install the `corpus` command as described in the [main README](../../README.md#getting-started). Then, in your notes folder:
 
 ```bash
-dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll init
+corpus init
 ```
 
 ```bash
-dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll index
+corpus index
 ```
 
 Run `index` again whenever notes change, or leave `corpus watch` running in your notes folder to keep the index current as you edit. The skills tell you when the index looks out of date.
@@ -40,10 +34,10 @@ Run `index` again whenever notes change, or leave `corpus watch` running in your
 The skills expect the server to be named `corpus`, so their tools are `mcp__corpus__search` and so on.
 
 ```bash
-claude mcp add --scope user corpus -- dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll mcp --root ~/knowledge
+claude mcp add --scope user corpus -- corpus mcp --root ~/knowledge
 ```
 
-Check it with `claude mcp list`. If you use a different name, the skills still work, but Claude Code will ask permission for each tool call instead of using the skills' pre-approved read-only tools.
+Check it with `claude mcp list`. If the server doesn't start, see the MCP notes in the [main README](../../README.md#using-corpus-with-claude-code). If you use a different name, the skills still work, but Claude Code will ask permission for each tool call instead of using the skills' pre-approved read-only tools.
 
 ### 3. Install the plugin
 

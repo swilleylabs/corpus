@@ -14,8 +14,9 @@ public sealed class LinkGraphStore(IFileSystem fileSystem)
 
     public string GetPath(string indexPath) => fileSystem.PathCombine(indexPath, Constants.GraphFileName);
 
+    /// <summary>Atomic, so readers like the MCP server never load a half-written graph while `watch` saves.</summary>
     public void Save(LinkGraph graph, string indexPath) =>
-        fileSystem.WriteAllText(GetPath(indexPath), JsonSerializer.Serialize(graph, JsonOptions));
+        fileSystem.WriteAllTextAtomic(GetPath(indexPath), JsonSerializer.Serialize(graph, JsonOptions));
 
     /// <summary>Returns null when no graph exists or it was written by an incompatible version.</summary>
     public LinkGraph? Load(string indexPath)
