@@ -17,7 +17,9 @@ var commands = new List<ICommand>
     new SearchCommand(console, fileSystem, engine),
     new OpenCommand(console, fileSystem),
     new NewCommand(console, fileSystem, engine, markdownParser),
-    new WatchCommand(console, fileSystem)
+    new WatchCommand(console, fileSystem),
+    new LinksCommand(console, fileSystem),
+    new BacklinksCommand(console, fileSystem)
 };
 
 var commandParser = new CommandParser(commands);

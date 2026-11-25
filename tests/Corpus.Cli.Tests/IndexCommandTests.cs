@@ -110,6 +110,58 @@ public class IndexCommandTests
     }
 
     [Fact]
+    public void Execute_IndexesDocumentsWithoutFrontMatter_UnderRelativePath()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        var indexedDocuments = new List<CorpusDocument>();
+        engine.When(x => x.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()))
+            .Do(call => indexedDocuments.Add(call.ArgAt<CorpusDocument>(0)));
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        var fileWithoutFrontMatter = Path.Combine(TestPaths.Root, "notes", "no-frontmatter.md");
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories)
+            .Returns([fileWithoutFrontMatter]);
+        fileSystem.ReadAllText(fileWithoutFrontMatter).Returns("# No Front Matter");
+
+        sut.Execute(["index"]);
+
+        var document = Assert.Single(indexedDocuments);
+        Assert.Equal(Path.Combine("notes", "no-frontmatter.md"), document.FilePath);
+    }
+
+    [Fact]
+    public void Execute_SavesLinkGraphFromAllDocuments_IncludingSkippedOnes()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        // The engine skips every file as unchanged; the graph must still cover all of them.
+        engine.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()).Returns(false);
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        var a = Path.Combine(TestPaths.Root, "a.md");
+        var b = Path.Combine(TestPaths.Root, "b.md");
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories).Returns([a, b]);
+        fileSystem.ReadAllText(a).Returns("---\ncreatedAt: 2024-01-01\n---\n# A\n\n[[b]] [[missing]]");
+        fileSystem.ReadAllText(b).Returns("---\ncreatedAt: 2024-01-01\n---\n# B");
+        var graphPath = Path.Combine(TestPaths.IndexPath, Constants.GraphFileName);
+        string? savedGraph = null;
+        fileSystem.When(x => x.WriteAllText(graphPath, Arg.Any<string>()))
+            .Do(call => savedGraph = call.ArgAt<string>(1));
+
+        var result = sut.Execute(["index"]);
+
+        Assert.Equal(0, result);
+        Assert.NotNull(savedGraph);
+        Assert.Contains("\"target\": \"b.md\"", savedGraph);
+        console.Received(1).WriteLine("  files: 0");
+        console.Received(1).WriteLine("  links: 1 resolved, 1 broken, 0 ambiguous");
+        console.Received(1).WriteLineWarning("a.md: [[missing]] not found");
+    }
+
+    [Fact]
     public void Execute_ReturnsFive_WhenUnauthorizedAccessOccurs()
     {
         var console = Substitute.For<IConsole>();

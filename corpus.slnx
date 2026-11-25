@@ -12,6 +12,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Corpus.Cli.Tests/Corpus.Cli.Tests.csproj" />
+    <Project Path="tests/Corpus.Core.Tests/Corpus.Core.Tests.csproj" />
     <Project Path="tests/Corpus.Engine.Lucene.Tests/Corpus.Engine.Lucene.Tests.csproj" />
   </Folder>
 </Solution>
