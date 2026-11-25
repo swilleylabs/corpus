@@ -9,8 +9,8 @@
         <RootNamespace>Corpus.Engine.Lucene</RootNamespace>
         <Authors>Robert Swilley</Authors>
         <Description>Lucene-based indexing engine for Corpus, providing full-text search and rebuildable indexes over the Corpus domain model.</Description>
-        <PackageProjectUrl>https://github.com/rswilley/corpus</PackageProjectUrl>
-        <PackageLicenseUrl>https://github.com/rswilley/corpus?tab=MIT-1-ov-file</PackageLicenseUrl>
+        <PackageProjectUrl>https://github.com/swilleylabs/corpus</PackageProjectUrl>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageTags>knowledge-base;notes;search;lucene;local-first;ddd;clean-architecture</PackageTags>
     </PropertyGroup>
 
