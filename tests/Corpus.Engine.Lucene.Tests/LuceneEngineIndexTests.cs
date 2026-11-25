@@ -96,6 +96,92 @@ public sealed class LuceneEngineIndexTests : IDisposable
         Assert.Equal(["es.md", "orleans.md"], paths);
     }
 
+    [Fact]
+    public void RemoveMissing_RemovesDeletedNotes_KeepsExistingOnes()
+    {
+        IndexIncremental("orleans.md", "# Orleans\n\nVirtual actors.");
+        IndexIncremental("kafka.md", "# Kafka\n\nA log of actors.");
+
+        var removed = _sut.RemoveMissing(["kafka.md"], _indexPath);
+
+        Assert.Equal(1, removed);
+        Assert.Equal(["kafka.md"], Search("actors").Select(h => h.Path));
+    }
+
+    [Fact]
+    public void RemoveMissing_AfterRename_LeavesOnlyTheNewPath()
+    {
+        IndexIncremental("work/old-plan.md", "# Plan\n\nActors everywhere.");
+        IndexIncremental("work/plan.md", "# Plan\n\nActors everywhere.");
+
+        Assert.Equal(1, _sut.RemoveMissing(["work/plan.md"], _indexPath));
+        Assert.Equal(["work/plan.md"], Search("actors").Select(h => h.Path));
+    }
+
+    [Fact]
+    public void RemoveMissing_TreatsBackslashesAsSlashes()
+    {
+        IndexIncremental(@"work\plan.md", "# Plan\n\nActors.");
+
+        Assert.Equal(0, _sut.RemoveMissing([@"work\plan.md"], _indexPath));
+        Assert.Equal(0, _sut.RemoveMissing(["work/plan.md"], _indexPath));
+        Assert.Single(Search("actors"));
+    }
+
+    [Fact]
+    public void RemoveMissing_CaseOnlyRename_RemovesTheOldCasing()
+    {
+        IndexIncremental("Plan.md", "# Plan\n\nActors.");
+        IndexIncremental("plan.md", "# Plan\n\nActors.");
+
+        Assert.Equal(1, _sut.RemoveMissing(["plan.md"], _indexPath));
+        Assert.Equal(["plan.md"], Search("actors").Select(h => h.Path));
+    }
+
+    [Fact]
+    public void RemoveMissing_CleansUpAbsolutePathLeftovers()
+    {
+        // Notes made by `corpus new` before its path fix were indexed under absolute paths.
+        var absolute = Path.Combine(Path.GetTempPath(), "notes", "Event Sourcing.md");
+        IndexIncremental(absolute, "# Event Sourcing\n\nEvents.");
+        IndexIncremental("Event Sourcing.md", "# Event Sourcing\n\nEvents.");
+        Assert.Equal(2, Search("events").Count);
+
+        Assert.Equal(1, _sut.RemoveMissing(["Event Sourcing.md"], _indexPath));
+        Assert.Equal(["Event Sourcing.md"], Search("events").Select(h => h.Path));
+    }
+
+    [Fact]
+    public void RemoveMissing_IsIdempotent_AndCanEmptyTheIndex()
+    {
+        IndexIncremental("a.md", "# A\n\nActors.");
+        IndexIncremental("b.md", "# B\n\nActors.");
+
+        Assert.Equal(1, _sut.RemoveMissing(["a.md"], _indexPath));
+        Assert.Equal(0, _sut.RemoveMissing(["a.md"], _indexPath));
+        Assert.Equal(1, _sut.RemoveMissing([], _indexPath));
+        Assert.Empty(Search("actors"));
+    }
+
+    [Fact]
+    public void RemoveMissing_RemovedNote_CanBeIndexedAgain()
+    {
+        const string markdown = "# A\n\nActors.";
+        IndexIncremental("a.md", markdown);
+        _sut.RemoveMissing([], _indexPath);
+
+        // A restored file has the same hash as before; it must not be skipped as "unchanged".
+        Assert.True(IndexIncremental("a.md", markdown));
+        Assert.Single(Search("actors"));
+    }
+
+    [Fact]
+    public void RemoveMissing_NoIndex_RemovesNothing()
+    {
+        Assert.Equal(0, _sut.RemoveMissing(["a.md"], _indexPath));
+        Assert.Equal(0, _sut.RemoveMissing(["a.md"], Path.Combine(_indexPath, "does-not-exist")));
+    }
+
     // Mirrors IndexCommand: incremental runs pass the content hash, --force passes "".
     private bool IndexIncremental(string path, string markdown)
     {

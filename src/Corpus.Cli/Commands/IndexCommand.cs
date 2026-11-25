@@ -70,6 +70,10 @@ public class IndexCommand(
                 allDocuments.Add(document);
             }
 
+            // Every note on disk was passed above, including unchanged ones, so anything
+            // else in the index was deleted or renamed since the last run.
+            var removedFileCount = engine.RemoveMissing(markdownFiles, findResult.IndexDir.Path);
+
             // The graph is rebuilt from every note, not just changed ones:
             // a new note can fix links in notes that did not change.
             var graph = LinkGraphBuilder.Build(allDocuments);
@@ -77,6 +81,8 @@ public class IndexCommand(
 
             console.WriteLineSuccess($"Indexed corpus in {stopwatch.ElapsedMilliseconds}ms");
             console.WriteLine($"  files: {indexedFileCount}");
+            if (removedFileCount > 0)
+                console.WriteLine($"  removed: {removedFileCount}");
             console.WriteLine($"  index: {findResult.IndexDir.Path}");
             ReportLinks(graph);
 

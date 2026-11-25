@@ -128,7 +128,7 @@ corpus related event-sourcing
 |---|---|
 | `corpus init` | Make the current folder a corpus (creates `.corpus/`) |
 | `corpus new ["Title"]` | Create a note in the current folder, named after its title, and add it to search. Links and backlinks update on the next `corpus index` |
-| `corpus index [--force]` | Index new and changed notes and rebuild the link graph. `--force` rebuilds everything |
+| `corpus index [--force]` | Index new and changed notes, remove deleted ones, and rebuild the link graph. `--force` rebuilds everything |
 | `corpus search "query" [--explain]` | Top 5 matches. `--explain` shows how each score was calculated |
 | `corpus open <n>` | Open result `n` from the last list in your editor |
 | `corpus links <note \| n>` | A note's outgoing links, with broken and ambiguous ones flagged |
@@ -278,6 +278,7 @@ Done:
 
 * Core CLI (`init`, `new`, `index`, `search`, `open`)
 * Fast incremental indexing
+* Deleted and renamed notes drop out of search on the next index
 * Link graph with backlinks, broken and ambiguous link reporting
 * Search that handles word forms and typos
 * Deterministic ranking with explainability
@@ -286,7 +287,6 @@ Done:
 
 Next:
 
-* Remove deleted notes from the search index (they currently stay until `corpus index --force`)
 * Health checks in the CLI (`doctor`, `stats`)
 * Re-index automatically while `corpus watch` runs
 * Note type and recency in ranking

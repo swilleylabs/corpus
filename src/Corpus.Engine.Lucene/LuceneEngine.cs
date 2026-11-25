@@ -86,6 +86,58 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
         return true;
     }
 
+    public int RemoveMissing(IEnumerable<string> existingPaths, string indexPath)
+    {
+        if (!fileSystem.DirectoryExists(indexPath))
+            return 0;
+
+        // Ordinal: on a case-insensitive disk, renaming Plan.md to plan.md must still
+        // remove the "Plan.md" entry, because the note is now indexed as "plan.md".
+        var existing = existingPaths.Select(SearchItem.NormalizePath).ToHashSet(StringComparer.Ordinal);
+
+        using LuceneDirectory indexDir = FSDirectory.Open(indexPath);
+        if (!DirectoryReader.IndexExists(indexDir))
+            return 0;
+
+        List<string> missing;
+        using (var reader = DirectoryReader.Open(indexDir))
+        {
+            missing = IndexedPaths(reader).Where(p => !existing.Contains(p)).ToList();
+        }
+
+        if (missing.Count == 0)
+            return 0;
+
+        using var writer = new IndexWriter(indexDir, new IndexWriterConfig(LuceneVersion, CreateAnalyzer())
+        {
+            OpenMode = OpenMode.APPEND
+        });
+        writer.DeleteDocuments(missing.Select(p => new Term(IndexFields.FilePath, p)).ToArray());
+        writer.Commit();
+
+        return missing.Count;
+    }
+
+    /// <summary>Distinct stored paths of every live document, reading only the path field.</summary>
+    private static HashSet<string> IndexedPaths(DirectoryReader reader)
+    {
+        var liveDocs = MultiFields.GetLiveDocs(reader);
+        var fields = new HashSet<string> { IndexFields.FilePath };
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var i = 0; i < reader.MaxDoc; i++)
+        {
+            if (liveDocs is not null && !liveDocs.Get(i))
+                continue;
+
+            var path = reader.Document(i, fields).Get(IndexFields.FilePath);
+            if (path is not null)
+                paths.Add(path);
+        }
+
+        return paths;
+    }
+
     public bool NeedsRebuild(string indexPath)
     {
         if (!fileSystem.DirectoryExists(indexPath))
