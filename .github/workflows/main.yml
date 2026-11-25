@@ -32,6 +32,10 @@ jobs:
         done
         exit $failed
 
+    # Keep the file-based app example building against the current code.
+    - name: Build example
+      run: dotnet build examples/FileBasedApp/search.cs -c Release
+
     # Catch packaging problems before a release does.
     - name: Pack
       run: |

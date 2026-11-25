@@ -327,6 +327,8 @@ dotnet test tests/Corpus.Mcp.Tests
 
 Build and test these projects rather than the whole solution: the solution also contains GUI projects that need the .NET MAUI workloads.
 
+To use the Corpus libraries from your own code, see [`examples/FileBasedApp`](examples/FileBasedApp/README.md): a single C# file that searches a corpus and follows its links.
+
 **Releasing:** publishing a GitHub release runs the tests, then publishes the libraries and the `corpus` tool to NuGet at the release tag's version, and attaches the tool package to the release. Tags look like `v1.1.0`. NuGet already has 1.0.0, so use a higher version.
 
 ---
