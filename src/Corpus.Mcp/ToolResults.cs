@@ -44,3 +44,31 @@ public sealed record LinksResult(
 public sealed record BacklinksResult(NoteSummary Note, int Count, IReadOnlyList<LinkedNote> Sources);
 
 public sealed record NoteList(int Total, int Offset, IReadOnlyList<NoteSummary> Notes);
+
+public sealed record LinkProblem(string Source, string Link, string Status, IReadOnlyList<string> Candidates);
+
+/// <summary>
+/// How the index compares with the notes on disk. Lists are capped; the counts are not.
+/// </summary>
+public sealed record IndexStatus(
+    DateTime? IndexedAtUtc,
+    bool UpToDate,
+    int ChangedCount,
+    IReadOnlyList<string> Changed,
+    int NotIndexedCount,
+    IReadOnlyList<string> NotIndexed,
+    int MissingFromDiskCount,
+    IReadOnlyList<string> MissingFromDisk);
+
+/// <summary>Overview of the corpus. Lists are capped at <c>ListLimit</c>; the counts are not.</summary>
+public sealed record CorpusInfo(
+    string Root,
+    int NoteCount,
+    int ResolvedLinks,
+    int BrokenLinks,
+    int AmbiguousLinks,
+    IReadOnlyList<LinkProblem> LinkProblems,
+    int OrphanCount,
+    IReadOnlyList<string> Orphans,
+    IndexStatus Index,
+    int ListLimit);

@@ -204,6 +204,77 @@ public sealed partial class CorpusTools(
         return new NoteList(filtered.Count, offset, page);
     }
 
+    internal const int InfoListLimit = 100;
+
+    [McpServerTool(Name = "corpus_info", Title = "Corpus overview",
+        ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false,
+        UseStructuredContent = true)]
+    [Description("Overview of the corpus: its folder on disk, note and link counts, every broken or " +
+                 "ambiguous link, notes with no links in or out (orphans), and which notes changed, were " +
+                 "added, or were deleted since the last `corpus index`. Use it to check link health, to " +
+                 "find where new notes belong, and to tell whether search results may be out of date.")]
+    public CorpusInfo CorpusInfo()
+    {
+        var graph = LoadGraph();
+
+        var problems = graph.Links.Where(l => l.Status != LinkStatus.Resolved).ToList();
+        var resolved = graph.Links.Count - problems.Count;
+        var broken = problems.Count(l => l.Status == LinkStatus.Broken);
+
+        var linked = graph.Links
+            .Where(l => l.Status == LinkStatus.Resolved)
+            .SelectMany(l => new[] { l.Source, l.Target! })
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var orphans = graph.Notes.Where(n => !linked.Contains(n.Path)).Select(n => n.Path).ToList();
+
+        return new CorpusInfo(
+            Path.GetFullPath(corpus.Root),
+            graph.Notes.Count,
+            resolved,
+            broken,
+            problems.Count - broken,
+            problems.Take(InfoListLimit)
+                .Select(l => new LinkProblem(l.Source, l.Raw, l.Status.ToString().ToLowerInvariant(), l.Candidates))
+                .ToList(),
+            orphans.Count,
+            orphans.Take(InfoListLimit).ToList(),
+            GetIndexStatus(graph),
+            InfoListLimit);
+    }
+
+    /// <summary>Compares notes on disk with the last index, using the graph file's write time.</summary>
+    private IndexStatus GetIndexStatus(LinkGraph graph)
+    {
+        var graphPath = new LinkGraphStore(fileSystem).GetPath(corpus.IndexDir.Path);
+        var indexedAt = fileSystem.FileExists(graphPath) ? fileSystem.GetLastWriteTimeUtc(graphPath) : (DateTime?)null;
+
+        var indexed = graph.Notes.Select(n => n.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var onDisk = NoteFiles.Find(fileSystem, corpus.Root)
+            .Select(LinkGraph.NormalizePath)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var onDiskSet = onDisk.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var notIndexed = onDisk.Where(p => !indexed.Contains(p)).ToList();
+        var missing = graph.Notes.Select(n => n.Path).Where(p => !onDiskSet.Contains(p)).ToList();
+        var changed = indexedAt is null
+            ? []
+            : onDisk
+                .Where(p => indexed.Contains(p) &&
+                            fileSystem.GetLastWriteTimeUtc(fileSystem.PathCombine(corpus.Root, p)) > indexedAt)
+                .ToList();
+
+        return new IndexStatus(
+            indexedAt,
+            changed.Count == 0 && notIndexed.Count == 0 && missing.Count == 0,
+            changed.Count,
+            changed.Take(InfoListLimit).ToList(),
+            notIndexed.Count,
+            notIndexed.Take(InfoListLimit).ToList(),
+            missing.Count,
+            missing.Take(InfoListLimit).ToList());
+    }
+
     private LinkGraph LoadGraph() =>
         new LinkGraphStore(fileSystem).Load(corpus.IndexDir.Path)
         ?? throw new McpException("This corpus has not been indexed yet. Run `corpus index` in the corpus folder.");

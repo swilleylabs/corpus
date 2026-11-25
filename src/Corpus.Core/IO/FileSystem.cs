@@ -21,6 +21,7 @@ public interface IFileSystem
     string PathCombine(params string[] paths);
     string GetRelativePath(string relativeTo, string path);
     DateTime GetCreationTime(string filePath);
+    DateTime GetLastWriteTimeUtc(string filePath);
     string GetSha256Hash(string content);
 }
 
@@ -136,6 +137,11 @@ public class FileSystem : IFileSystem
     public DateTime GetCreationTime(string filePath)
     {
         return File.GetCreationTime(filePath);
+    }
+
+    public DateTime GetLastWriteTimeUtc(string filePath)
+    {
+        return File.GetLastWriteTimeUtc(filePath);
     }
 
     public string GetSha256Hash(string content)

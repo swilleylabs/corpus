@@ -1,0 +1,14 @@
+{
+  "name": "corpus",
+  "description": "Claude Code plugins for Corpus, a local-first knowledge system for markdown notes.",
+  "owner": {
+    "name": "Swilley Labs"
+  },
+  "plugins": [
+    {
+      "name": "corpus",
+      "source": "./plugins/corpus",
+      "description": "Skills for asking questions of your notes, suggesting links, capturing new notes, and checking link health. Uses the read-only `corpus mcp` server."
+    }
+  ]
+}
