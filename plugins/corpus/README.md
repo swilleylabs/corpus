@@ -26,7 +26,7 @@ dotnet build src/Corpus.Cli
 Then, in your notes folder (once per corpus):
 
 ```bash
-dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll init .
+dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll init
 ```
 
 ```bash

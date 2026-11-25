@@ -28,7 +28,7 @@ public sealed partial class CorpusTools(
         UseStructuredContent = true)]
     [Description("Keyword search over the notes in this corpus, ranked by relevance. " +
                  "Matching is on words, not meaning, so if results look thin, search again with synonyms " +
-                 "or related terms. Supports quoted phrases, AND/OR, and field prefixes like title:term. " +
+                 "or related terms. Supports quoted phrases, AND/OR, and capitalized field prefixes like Title:term or Tags:term. " +
                  "Ranking: score = textScore × linkBoost, where linkBoost = 1 + 0.3 × ln(1 + backlinkCount), " +
                  "so notes many others link to rank a little higher among similar text matches. " +
                  "Use read_note to open a match.")]
