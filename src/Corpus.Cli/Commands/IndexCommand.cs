@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using Corpus.Core;
 using Corpus.Core.IO;
+using Corpus.Core.Links;
 
 namespace Corpus.Cli.Commands;
 
@@ -38,7 +39,8 @@ public class IndexCommand(
 
             var markdownFiles = FindMarkdownFiles(findResult.Root);
             var indexedFileCount = 0;
-            
+            var allDocuments = new List<CorpusDocument>(markdownFiles.Count);
+
             foreach (var filePath in markdownFiles)
             {
                 var fullPath = fileSystem.PathCombine(findResult.Root, filePath);
@@ -58,11 +60,19 @@ public class IndexCommand(
                 var indexed = engine.Index(document, findResult.IndexDir.Path, hash);
                 if (indexed)
                     indexedFileCount++;
+
+                allDocuments.Add(document);
             }
+
+            // The graph is rebuilt from every note, not just changed ones:
+            // a new note can fix links in notes that did not change.
+            var graph = LinkGraphBuilder.Build(allDocuments);
+            new LinkGraphStore(fileSystem).Save(graph, findResult.IndexDir.Path);
 
             console.WriteLineSuccess($"Indexed corpus in {stopwatch.ElapsedMilliseconds}ms");
             console.WriteLine($"  files: {indexedFileCount}");
             console.WriteLine($"  index: {findResult.IndexDir.Path}");
+            ReportLinks(graph);
 
             return 0;
         }
@@ -76,6 +86,27 @@ public class IndexCommand(
             console.WriteLineError($"Index failed: {ex.Message}");
             return 1;
         }
+    }
+
+    private void ReportLinks(LinkGraph graph)
+    {
+        var problems = graph.Links.Where(l => l.Status != LinkStatus.Resolved).ToList();
+        var resolved = graph.Links.Count - problems.Count;
+        var broken = problems.Count(l => l.Status == LinkStatus.Broken);
+        var ambiguous = problems.Count - broken;
+
+        console.WriteLine($"  links: {resolved} resolved, {broken} broken, {ambiguous} ambiguous");
+
+        const int maxShown = 10;
+        foreach (var link in problems.Take(maxShown))
+        {
+            console.WriteLineWarning(link.Status == LinkStatus.Broken
+                ? $"{link.Source}: {link.Raw} not found"
+                : $"{link.Source}: {link.Raw} is ambiguous ({string.Join(", ", link.Candidates)})");
+        }
+
+        if (problems.Count > maxShown)
+            console.WriteLine($"  ...and {problems.Count - maxShown} more. Run `corpus links <note>` for details.");
     }
 
     private List<string> FindMarkdownFiles(string root)

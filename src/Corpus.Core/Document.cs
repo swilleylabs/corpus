@@ -47,19 +47,11 @@ public record CorpusDocumentContent
         return "Untitled";
     }
 
-    public IReadOnlyCollection<string> GetOutgoingLinks()
-    {
-        if (string.IsNullOrWhiteSpace(Value))
-            return [];
-
-        var regex = new Regex(@"\[\[([^|\]]+)(?:\|.*?)?\]\]");
-
-        return regex.Matches(Value)
-            .Select(m => m.Groups[1].Value.Trim())
-            .Where(s => !string.IsNullOrEmpty(s))
+    public IReadOnlyCollection<string> GetOutgoingLinks() =>
+        Links.WikiLinkParser.Parse(MarkdownBody)
+            .Select(l => l.Target)
             .Distinct()
             .ToList();
-    }
 
     public string ToPlainText()
     {
@@ -131,6 +123,9 @@ public class DocumentMeta
     public string PermanentId { get; set; } = Guid.NewGuid().ToString();
     public string Type { get; init; } = "default";
     public List<string> Tags { get; set; } = [];
+    // Other names [[links]] can use for this note. Null so it stays out of
+    // front matter that Corpus writes unless the user adds it.
+    public List<string>? Aliases { get; set; }
     public bool Pinned { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public Dictionary<string, object> Extra { get; set; } = new();
