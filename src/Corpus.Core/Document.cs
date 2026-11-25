@@ -36,6 +36,9 @@ public record CorpusDocumentContent
         }
     }
 
+    /// <summary>Whether the note has a level-1 heading; notes without one are titled "Untitled".</summary>
+    public bool HasTitle => Regex.IsMatch(_html, @"<h1\b[^>]*>(.*?)<\/h1>");
+
     public string GetTitle()
     {
         string pattern = @"<h1\b[^>]*>(.*?)<\/h1>";

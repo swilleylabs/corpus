@@ -63,7 +63,7 @@ public class OpenCommand(
                 return 8;
             }
 
-            var editor = ReadDefaultEditor(fileSystem.PathCombine(findResult.CorpusDir.Path, Constants.ConfigFileName));
+            var editor = CorpusConfig.ReadDefaultEditor(fileSystem, fileSystem.PathCombine(findResult.CorpusDir.Path, Constants.ConfigFileName));
             if (string.IsNullOrWhiteSpace(editor))
             {
                 console.WriteLineError("No default_editor configured in .corpus/config.toml");
@@ -83,31 +83,6 @@ public class OpenCommand(
             console.WriteLineError($"Open failed: {ex.Message}");
             return 1;
         }
-    }
-
-    private string? ReadDefaultEditor(string configPath)
-    {
-        if (!fileSystem.FileExists(configPath))
-            return null;
-
-        foreach (var line in fileSystem.ReadAllLines(configPath))
-        {
-            var trimmed = line.Trim();
-
-            if (trimmed.StartsWith("#") || trimmed.Length == 0)
-                continue;
-
-            if (trimmed.StartsWith("default_editor"))
-            {
-                var parts = trimmed.Split('=', 2);
-                if (parts.Length != 2)
-                    return null;
-
-                return parts[1].Trim().Trim('"');
-            }
-        }
-
-        return null;
     }
 
     private static void StartEditor(string editor, string filePath)
