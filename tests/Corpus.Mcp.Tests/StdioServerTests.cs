@@ -43,7 +43,7 @@ public sealed class StdioServerTests : IAsyncLifetime
         var tools = await _client.ListToolsAsync();
 
         Assert.Equal(
-            ["backlinks", "links", "list_notes", "read_note", "related_notes", "search"],
+            ["backlinks", "corpus_info", "links", "list_notes", "read_note", "related_notes", "search"],
             tools.Select(t => t.Name).Order());
 
         Assert.All(tools, tool =>

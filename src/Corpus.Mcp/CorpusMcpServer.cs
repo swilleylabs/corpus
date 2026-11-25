@@ -16,7 +16,8 @@ public static class CorpusMcpServer
         "Tools for reading the user's personal knowledge corpus: a folder of markdown notes " +
         "linked with [[wiki links]]. All tools are read-only. Start with search (keyword-based, so " +
         "try several phrasings) or list_notes, open notes with read_note, and follow links and " +
-        "backlinks to find related notes. When you answer from notes, cite their paths.";
+        "backlinks to find related notes. When you answer from notes, cite their paths. corpus_info " +
+        "gives the corpus folder, link health, and whether the index is out of date.";
 
     /// <summary>
     /// Runs a stdio MCP server for one corpus until the client disconnects.

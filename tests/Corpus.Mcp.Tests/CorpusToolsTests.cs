@@ -212,6 +212,65 @@ public sealed class CorpusToolsTests : IDisposable
     }
 
     [Fact]
+    public void CorpusInfo_ReportsCountsProblemsAndOrphans()
+    {
+        var info = _corpus.Tools().CorpusInfo();
+
+        Assert.Equal(Path.GetFullPath(_corpus.Root), info.Root);
+        Assert.Equal(5, info.NoteCount);
+        Assert.Equal(4, info.ResolvedLinks);
+        Assert.Equal(1, info.BrokenLinks);
+        Assert.Equal(1, info.AmbiguousLinks);
+        Assert.Equal(
+            [("orleans.md", "[[missing]]", "broken"), ("work/cqrs.md", "[[index]]", "ambiguous")],
+            info.LinkProblems.Select(p => (p.Source, p.Link, p.Status)).Order());
+        // The two index notes are only reachable through an ambiguous link, so nothing links to them.
+        Assert.Equal(["home/index.md", "work/index.md"], info.Orphans);
+        Assert.Equal(2, info.OrphanCount);
+    }
+
+    [Fact]
+    public void CorpusInfo_FreshIndex_IsUpToDate()
+    {
+        var index = _corpus.Tools().CorpusInfo().Index;
+
+        Assert.True(index.UpToDate);
+        Assert.NotNull(index.IndexedAtUtc);
+        Assert.Equal(0, index.ChangedCount + index.NotIndexedCount + index.MissingFromDiskCount);
+    }
+
+    [Fact]
+    public void CorpusInfo_ReportsChangedNewAndDeletedNotesSinceIndex()
+    {
+        var graphTime = File.GetLastWriteTimeUtc(_corpus.GraphPath);
+        _corpus.Write("work/cqrs.md", "# CQRS\n\nEdited after indexing.");
+        File.SetLastWriteTimeUtc(Path.Combine(_corpus.Root, "work", "cqrs.md"), graphTime.AddMinutes(1));
+        _corpus.Write("new-note.md", "# New");
+        File.Delete(Path.Combine(_corpus.Root, "home", "index.md"));
+
+        var index = _corpus.Tools().CorpusInfo().Index;
+
+        Assert.False(index.UpToDate);
+        Assert.Equal(["work/cqrs.md"], index.Changed);
+        Assert.Equal(["new-note.md"], index.NotIndexed);
+        Assert.Equal(["home/index.md"], index.MissingFromDisk);
+    }
+
+    [Fact]
+    public void CorpusInfo_CapsListsButNotCounts()
+    {
+        for (var i = 0; i < CorpusTools.InfoListLimit + 5; i++)
+            _corpus.Write($"bulk/note-{i:D3}.md", $"# Bulk {i}\n\n[[nowhere-{i}]]");
+        _corpus.Index();
+
+        var info = _corpus.Tools().CorpusInfo();
+
+        Assert.Equal(CorpusTools.InfoListLimit + 6, info.BrokenLinks);
+        Assert.Equal(CorpusTools.InfoListLimit, info.LinkProblems.Count);
+        Assert.Equal(CorpusTools.InfoListLimit, info.ListLimit);
+    }
+
+    [Fact]
     public void Tools_PickUpReindexWithoutRestart()
     {
         var tools = _corpus.Tools();

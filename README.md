@@ -153,6 +153,19 @@ Editing belongs in your editor.
 
 ---
 
+## Using Corpus with Claude Code
+
+`corpus mcp` runs a local, read-only [MCP](https://modelcontextprotocol.io) server, so Claude Code and Claude Desktop can search and read your notes. Corpus itself calls no model and makes no network calls.
+
+The [Corpus plugin for Claude Code](plugins/corpus/README.md) adds skills on top of it:
+
+* `/corpus:ask` answers questions from your notes, citing them
+* `/corpus:suggest-links` finds `[[links]]` a note is missing
+* `/corpus:capture` saves part of a conversation as a new, linked note
+* `/corpus:health` reports broken links, orphan notes, and a stale index
+
+---
+
 ## Why Corpus Exists
 
 Most note tools optimize for **writing**.

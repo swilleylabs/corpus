@@ -43,7 +43,7 @@ public class IndexCommand(
                 fileSystem.CreateDirectory(findResult.IndexDir.Path);   
             }
 
-            var markdownFiles = FindMarkdownFiles(findResult.Root);
+            var markdownFiles = NoteFiles.Find(fileSystem, findResult.Root);
             var indexedFileCount = 0;
             var allDocuments = new List<CorpusDocument>(markdownFiles.Count);
 
@@ -113,29 +113,6 @@ public class IndexCommand(
 
         if (problems.Count > maxShown)
             console.WriteLine($"  ...and {problems.Count - maxShown} more. Run `corpus links <note>` for details.");
-    }
-
-    private List<string> FindMarkdownFiles(string root)
-    {
-        var results = new List<string>();
-
-        foreach (var file in fileSystem.EnumerateFiles(root, "*.md", SearchOption.AllDirectories))
-        {
-            if (IsIgnored(file))
-                continue;
-
-            // Store paths relative to corpus root
-            results.Add(fileSystem.GetRelativePath(root, file));
-        }
-
-        return results;
-    }
-
-    private static bool IsIgnored(string path)
-    {
-        // Very explicit ignores
-        return path.Contains($"{Path.DirectorySeparatorChar}.corpus{Path.DirectorySeparatorChar}")
-            || path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}");
     }
 
     // Writes front matter to the file on disk, but keeps the document keyed by

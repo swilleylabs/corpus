@@ -1,0 +1,11 @@
+{
+  "name": "corpus",
+  "displayName": "Corpus",
+  "version": "0.1.0",
+  "description": "Ask questions of your markdown notes, suggest [[links]], capture new notes, and check link health, using the read-only `corpus mcp` server.",
+  "author": {
+    "name": "Swilley Labs"
+  },
+  "repository": "https://github.com/swilleylabs/corpus",
+  "keywords": ["notes", "knowledge-base", "markdown", "wiki-links", "mcp"]
+}
