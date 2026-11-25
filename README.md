@@ -17,10 +17,11 @@ Corpus is a tool for people who already write things down, but struggle to **fin
 
 It provides:
 
-* Fast, ranked search over your notes
+* Fast, ranked search over your notes, forgiving of word forms and typos
 * Link-aware relevance (what’s central vs incidental)
-* Backlinks and dependency insight
+* Links, backlinks, and related notes
 * Deterministic, rebuildable indexes
+* A read-only [MCP](https://modelcontextprotocol.io) server, so AI clients like Claude Code can search and read your notes
 * A clear separation between *writing* and *understanding*
 
 Corpus assumes:
@@ -50,13 +51,13 @@ Corpus is for people who want something **simpler, stricter, and more durable**.
 ## Core Principles
 
 * **Local-first**
-  Your notes never leave your machine.
+  Corpus never sends your notes anywhere. It calls no AI model and makes no network calls. If you connect an AI client through `corpus mcp`, only that client reads your notes, and only the notes it asks for.
 
 * **Files over databases**
   Markdown files are the source of truth. All derived data can be rebuilt.
 
-* **CLI-first, GUI-supported**
-  The CLI defines behavior. The GUI exists for orientation and insight, not editing.
+* **CLI-first**
+  The CLI defines behavior. Everything else (the MCP server, a future GUI) is built on the same core.
 
 * **Deterministic behavior**
   The same corpus and query produce the same results.
@@ -71,7 +72,7 @@ Corpus is for people who want something **simpler, stricter, and more durable**.
 1. Write notes in your editor (VS Code, Neovim, etc.)
 2. Use simple wiki-style links: `[[event-sourcing]]`
 3. Index the corpus
-4. Search and navigate by relevance
+4. Search and navigate by relevance and links
 5. Open the right file directly in your editor
 
 Corpus never replaces your writing tools.
@@ -79,30 +80,135 @@ It augments them.
 
 ---
 
-## Example
+## Getting Started
+
+> ⚠️ Corpus is under active development. There's no installer yet; build it from source.
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
-corpus init ~/knowledge
-cd ~/knowledge
+git clone https://github.com/swilleylabs/corpus.git
+cd corpus
+dotnet build src/Corpus.Cli
+```
 
-corpus new concept event-sourcing
-corpus new adr "use event hub"
+Then make `corpus` easy to run, for example with a shell alias:
+
+```bash
+alias corpus="dotnet $PWD/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll"
+```
+
+Build `src/Corpus.Cli` rather than the whole solution: the solution also contains GUI projects that need the .NET MAUI workloads.
+
+### Example
+
+```bash
+cd ~/knowledge
+corpus init
+
+corpus new "Event Sourcing"
+corpus new "Use Event Hub"
 
 corpus index
 
 corpus search "event sourcing"
 corpus open 1
+
+corpus backlinks event-sourcing
+corpus related event-sourcing
 ```
 
-Search results are ranked using:
+`corpus init` sets up the current folder. `corpus open` opens a result in the editor named by `default_editor` in `.corpus/config.toml` (`code` by default).
 
-* Text relevance
-* Link authority (backlinks)
-* Note type
-* Recency
-* Local usage signals (optional)
+---
 
-To see how each result's score was calculated, add `--explain`:
+## Commands
+
+| Command | What it does |
+|---|---|
+| `corpus init` | Make the current folder a corpus (creates `.corpus/`) |
+| `corpus new ["Title"]` | Create a note in the current folder, named after its title, and add it to search. Links and backlinks update on the next `corpus index` |
+| `corpus index [--force]` | Index new and changed notes and rebuild the link graph. `--force` rebuilds everything |
+| `corpus search "query" [--explain]` | Top 5 matches. `--explain` shows how each score was calculated |
+| `corpus open <n>` | Open result `n` from the last list in your editor |
+| `corpus links <note \| n>` | A note's outgoing links, with broken and ambiguous ones flagged |
+| `corpus backlinks <note \| n>` | Notes that link to a note |
+| `corpus related <note \| n>` | Notes whose wording is most similar to a note |
+| `corpus watch [--limit <n>]` | Print note changes as they happen (doesn't re-index yet) |
+| `corpus mcp [--root <folder>]` | Run the read-only MCP server over stdio |
+
+`<note>` can be a path, filename, title, or alias, matched the same way as `[[links]]`. A number picks from the last list printed by `search`, `links`, `backlinks`, or `related`, so `corpus open <n>` works after any of them.
+
+---
+
+## Notes and Links
+
+A note is any `.md` file under the corpus folder, except in `.corpus/` and `.git/`. Its title is its first `# Heading`.
+
+### Front matter
+
+The first time `corpus index` sees a note without front matter, it adds some:
+
+```yaml
+---
+permanentId: 9da88e3e-b056-4061-a2cf-bf77976b92be
+type: default
+tags: []
+pinned: false
+createdAt: 2026-11-25T15:36:14-06:00
+extra: {}
+---
+```
+
+Apart from creating notes with `corpus new`, this is the only time Corpus writes to your notes. You can also add:
+
+* `tags: [architecture, Event Sourcing]` to make notes findable by tag
+* `aliases: [ES]` to give a note other names that links and commands can use
+
+### Links
+
+Corpus supports wiki-style links:
+
+```md
+See [[event-sourcing]] for background.
+Related: [[orleans-streams#ordering]]
+Short label: [[event-sourcing|ES]]
+```
+
+Links inside code blocks and inline code are ignored.
+
+Links are resolved deterministically. The first rule with a match wins:
+
+1. Stable note ID (`permanentId`)
+2. Alias
+3. Path (`[[work/index]]`) or filename (`[[event-sourcing]]` matches `Event Sourcing.md`)
+4. Title
+
+Names match loosely: case, spaces, dashes, and underscores don't matter. If more than one note matches under the winning rule, the link is **ambiguous**: Corpus lists every candidate and never picks one for you. If nothing matches, the link is **broken**. `corpus index` reports both.
+
+The link graph is rebuilt from every note on each `corpus index`, so adding a note can fix a broken link in a note that didn't change.
+
+---
+
+## Search and Ranking
+
+Search is keyword-based and runs entirely on your machine:
+
+* **Word forms:** `events` finds notes that say `event`, and `replaying` finds `replay`. Notes with your exact words still rank higher.
+* **Titles, headings, and tags count extra.** Section headings (`##` and below) and tags are searchable on their own.
+* **Typos:** when nothing matches, Corpus shows close spellings instead (`orleens` finds Orleans) and says so.
+* **Query syntax:** quoted phrases, `AND` / `OR`, and field prefixes `Title:`, `Headings:`, `Tags:`, and `Body:` (capitalized, e.g. `Title:orleans`).
+
+Results are ranked by:
+
+* **Text relevance**
+* **Link authority:** notes that many other notes link to rank a little higher among similar matches
+
+```
+score = text score × (1 + 0.3 × ln(1 + backlinks))
+```
+
+Backlinks count distinct linking notes and only reorder notes that already match, so a strong text match still wins. To see how each score was calculated, add `--explain`:
 
 ```bash
 corpus search "projections" --explain
@@ -110,60 +216,23 @@ corpus search "projections" --explain
 #     text 0.09 × links 1.54 (5 backlinks) = 0.14
 ```
 
+`corpus related <note>` finds notes that share a note's distinctive words, whether or not they link to it.
+
 The goal is simple:
 
 > *Find the note you meant.*
 
 ---
 
-## Links and Structure
-
-Corpus supports wiki-style links:
-
-```md
-See [[event-sourcing]] for background.
-Related: [[orleans-streams#ordering]]
-```
-
-Links are resolved deterministically using:
-
-* Stable note IDs
-* Aliases
-* Filenames
-* Titles
-
-Internally, all links are stored as a graph, enabling:
-
-* Backlinks
-* Canonical notes
-* Orphan detection
-* Better search ranking
-
-Broken and ambiguous links are reported explicitly.
-
----
-
-## The GUI
-
-Corpus includes an optional, **read-only GUI**.
-
-The GUI is used to:
-
-* Browse the corpus
-* Inspect backlinks and dependencies
-* Understand why notes rank the way they do
-* Identify broken or missing links
-* See the overall shape of your knowledge
-
-The GUI does **not** edit notes.
-
-Editing belongs in your editor.
-
----
-
 ## Using Corpus with Claude Code
 
-`corpus mcp` runs a local, read-only [MCP](https://modelcontextprotocol.io) server, so Claude Code and Claude Desktop can search and read your notes. Corpus itself calls no model and makes no network calls.
+`corpus mcp` runs a local, read-only MCP server, so Claude Code and Claude Desktop can search and read your notes:
+
+```bash
+claude mcp add --scope user corpus -- dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll mcp --root ~/knowledge
+```
+
+Its tools never write anything: `search`, `read_note`, `links`, `backlinks`, `related_notes`, `list_notes`, and `corpus_info` (link health and whether the index is out of date). They read the existing index, so keep it current with `corpus index`.
 
 The [Corpus plugin for Claude Code](plugins/corpus/README.md) adds skills on top of it:
 
@@ -171,6 +240,20 @@ The [Corpus plugin for Claude Code](plugins/corpus/README.md) adds skills on top
 * `/corpus:suggest-links` finds `[[links]]` a note is missing
 * `/corpus:capture` saves part of a conversation as a new, linked note
 * `/corpus:health` reports broken links, orphan notes, and a stale index
+
+---
+
+## What Corpus Stores
+
+Everything Corpus derives lives in `.corpus/` and can be deleted and rebuilt with `corpus index --force`:
+
+| Path | Contents |
+|---|---|
+| `.corpus/config.toml` | Settings (`default_editor`). Safe to edit |
+| `.corpus/index/` | The search index, `graph.json` (the link graph), and `format.txt` (index version) |
+| `.corpus/cache/` | The last result list, for `corpus open <n>` |
+
+When a new version of Corpus changes the index format, `corpus index` rebuilds it automatically.
 
 ---
 
@@ -189,39 +272,26 @@ It treats personal knowledge as **infrastructure**, not content.
 
 ---
 
-## Installation
-
-> ⚠️ Corpus is currently under active development.
-
-Installation instructions will be added once the CLI stabilizes.
-
----
-
 ## Roadmap (High-Level)
+
+Done:
 
 * Core CLI (`init`, `new`, `index`, `search`, `open`)
 * Fast incremental indexing
+* Link graph with backlinks, broken and ambiguous link reporting
+* Search that handles word forms and typos
 * Deterministic ranking with explainability
-* Health checks (`doctor`, `stats`)
-* Optional GUI
-* Paid engine with enhanced relevance, performance, and guarantees
+* Related notes
+* Read-only MCP server and Claude Code plugin
 
----
+Next:
 
-## Paid vs Free
-
-Corpus is built using an **open-core** model.
-
-* The file format and core concepts are open
-* A basic engine is available for free
-* A paid engine provides:
-
-    * Better ranking and relevance
-    * Faster incremental indexing
-    * Migration and compatibility guarantees
-    * Long-term maintenance
-
-Your notes remain yours in all cases.
+* Remove deleted notes from the search index (they currently stay until `corpus index --force`)
+* Health checks in the CLI (`doctor`, `stats`)
+* Re-index automatically while `corpus watch` runs
+* Note type and recency in ranking
+* An installable `corpus` command
+* Optional read-only GUI for browsing the corpus, inspecting backlinks, and seeing why notes rank the way they do
 
 ---
 

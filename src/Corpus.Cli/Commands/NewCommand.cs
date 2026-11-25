@@ -52,11 +52,16 @@ public class NewCommand(
         var filePath = fileSystem.PathCombine(currentDirectory, fileName);
         var meta = new DocumentMeta();
         var fullMarkdown = markdownParser.Serialize(meta, $"# {title}");
-        var document = new CorpusDocument(filePath, new CorpusDocumentContent(fullMarkdown, markdownParser));
+
+        // Index under the corpus-relative path, the key `corpus index` uses for
+        // every note. An absolute path here made the next index run add a duplicate.
+        var relativePath = fileSystem.GetRelativePath(findResult.Root, filePath);
+        var document = new CorpusDocument(relativePath, new CorpusDocumentContent(fullMarkdown, markdownParser));
 
         fileSystem.WriteAllText(filePath, document.Content.Value);
         engine.Index(document, findResult.IndexDir.Path, "");
 
+        console.WriteLine($"Created {relativePath}");
         return 0;
     }
 
