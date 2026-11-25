@@ -1,3 +1,4 @@
+using Corpus.Core.Search;
 using ModelContextProtocol;
 
 namespace Corpus.Mcp.Tests;
@@ -21,6 +22,38 @@ public sealed class CorpusToolsTests : IDisposable
         Assert.Equal("Event Sourcing", match.Title);
         Assert.Contains("**events**", match.Snippet);
         Assert.Equal(2, match.BacklinkCount);
+    }
+
+    [Fact]
+    public void Search_ScoreIsTextScoreTimesLinkBoost()
+    {
+        var match = _corpus.Tools().Search("events").Matches[0];
+
+        Assert.Equal("Event Sourcing.md", match.Path);
+        Assert.Equal(2, match.BacklinkCount);
+        Assert.Equal(Math.Round(SearchRanker.LinkBoost(2), 4), match.LinkBoost);
+        Assert.Equal(match.TextScore * match.LinkBoost, match.Score, precision: 3);
+    }
+
+    [Fact]
+    public void Search_CentralNoteOutranksSimilarPassingMention()
+    {
+        using var corpus = new TestCorpus()
+            .Write("read-models.md", "# Read Models\n\nProjections turn the event stream into read models that queries use.\n")
+            .Write("meeting.md", "# Meeting 2024-03-12\n\nDiscussed projections for the budget and lunch plans.\n")
+            .Write("cqrs.md", "# CQRS\n\nQueries hit [[read-models]].\n")
+            .Write("orleans.md", "# Orleans\n\nGrains feed [[read-models]].\n")
+            .Write("kafka.md", "# Kafka\n\nConsumers update [[read-models]].\n")
+            .Write("reporting.md", "# Reporting\n\nDashboards read from [[read-models]].\n")
+            .Write("event-sourcing.md", "# Event Sourcing\n\n[[read-models]] are derived.\n")
+            .Index();
+
+        var matches = corpus.Tools().Search("projections").Matches;
+
+        Assert.Equal(["read-models.md", "meeting.md"], matches.Select(m => m.Path));
+        // Text alone ranks the meeting note first; five linking notes move the hub ahead.
+        Assert.True(matches[1].TextScore > matches[0].TextScore);
+        Assert.Equal(5, matches[0].BacklinkCount);
     }
 
     [Fact]

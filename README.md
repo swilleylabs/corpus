@@ -102,6 +102,14 @@ Search results are ranked using:
 * Recency
 * Local usage signals (optional)
 
+To see how each result's score was calculated, add `--explain`:
+
+```bash
+corpus search "projections" --explain
+# [1] Read Models  (0.14 · 5 backlinks)
+#     text 0.09 × links 1.54 (5 backlinks) = 0.14
+```
+
 The goal is simple:
 
 > *Find the note you meant.*

@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Corpus.Core;
 using Corpus.Core.IO;
 using Corpus.Core.Links;
+using Corpus.Core.Search;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
@@ -28,6 +29,8 @@ public sealed partial class CorpusTools(
     [Description("Keyword search over the notes in this corpus, ranked by relevance. " +
                  "Matching is on words, not meaning, so if results look thin, search again with synonyms " +
                  "or related terms. Supports quoted phrases, AND/OR, and field prefixes like title:term. " +
+                 "Ranking: score = textScore × linkBoost, where linkBoost = 1 + 0.3 × ln(1 + backlinkCount), " +
+                 "so notes many others link to rank a little higher among similar text matches. " +
                  "Use read_note to open a match.")]
     public SearchResult Search(
         [Description("Words to search for.")] string query,
@@ -41,25 +44,20 @@ public sealed partial class CorpusTools(
         if (graph.Notes.Count == 0)
             return new SearchResult(query, 0, false, []);
 
-        var hits = WithIndex(() => engine.Search(new SearchQuery(query), corpus.IndexDir.Path))
-            .OrderByDescending(h => h.Score)
-            .ThenBy(h => h.Path, StringComparer.OrdinalIgnoreCase)
-            .Take(Math.Clamp(limit, 1, 50))
-            .ToList();
+        var hits = WithIndex(() => engine.Search(new SearchQuery(query), corpus.IndexDir.Path));
+        var ranked = SearchRanker.Rank(hits, graph).Take(Math.Clamp(limit, 1, 50)).ToList();
 
-        var matches = hits.Select((hit, i) =>
-        {
-            var path = LinkGraph.NormalizePath(hit.Path);
-            return new SearchMatch(
-                i + 1,
-                path,
-                hit.Title,
-                Math.Round(hit.Score, 4),
-                FormatSnippet(hit.Snippet),
-                CountBacklinkSources(graph, path));
-        }).ToList();
+        var matches = ranked.Select((r, i) => new SearchMatch(
+            i + 1,
+            LinkGraph.NormalizePath(r.Path),
+            r.Hit.Title,
+            Math.Round(r.Score, 4),
+            Math.Round(r.TextScore, 4),
+            Math.Round(r.LinkBoost, 4),
+            FormatSnippet(r.Hit.Snippet),
+            r.BacklinkCount)).ToList();
 
-        return new SearchResult(query, matches.Count, hits.Any(h => h.Fuzzy), matches);
+        return new SearchResult(query, matches.Count, ranked.Any(r => r.Hit.Fuzzy), matches);
     }
 
     [McpServerTool(Name = "related_notes", Title = "Related notes",
