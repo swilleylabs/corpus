@@ -148,7 +148,7 @@ public class IndexCommandTests
         fileSystem.ReadAllText(b).Returns("---\ncreatedAt: 2024-01-01\n---\n# B");
         var graphPath = Path.Combine(TestPaths.IndexPath, Constants.GraphFileName);
         string? savedGraph = null;
-        fileSystem.When(x => x.WriteAllText(graphPath, Arg.Any<string>()))
+        fileSystem.When(x => x.WriteAllTextAtomic(graphPath, Arg.Any<string>()))
             .Do(call => savedGraph = call.ArgAt<string>(1));
 
         var result = sut.Execute(["index"]);

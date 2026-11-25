@@ -326,7 +326,7 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
     {
         var markerPath = fileSystem.PathCombine(indexPath, FormatFileName);
         if (!fileSystem.FileExists(markerPath) || fileSystem.ReadAllText(markerPath).Trim() != IndexFormat)
-            fileSystem.WriteAllText(markerPath, IndexFormat);
+            fileSystem.WriteAllTextAtomic(markerPath, IndexFormat); // a half-written marker would read as an old format
     }
 
     private static string Truncate(string text) =>

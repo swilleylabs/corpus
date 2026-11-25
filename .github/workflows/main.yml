@@ -23,11 +23,14 @@ jobs:
         dotnet-version: '10.0.x'
 
     # Only the projects that ship and their tests: the GUI projects need MAUI workloads.
+    # Run every project even if one fails, so one run reports every failure.
     - name: Test
       run: |
+        failed=0
         for project in tests/Corpus.Core.Tests tests/Corpus.Cli.Tests tests/Corpus.Engine.Lucene.Tests tests/Corpus.Mcp.Tests; do
-          dotnet test "$project" -c Release
+          dotnet test "$project" -c Release || failed=1
         done
+        exit $failed
 
     # Catch packaging problems before a release does.
     - name: Pack

@@ -124,7 +124,7 @@ public class SearchCommandTests
         var capture = Substitute.For<IFileSystem>();
         capture.PathCombine(Arg.Any<string[]>()).Returns(call => Path.Combine(call.ArgAt<string[]>(0)));
         string? json = null;
-        capture.When(x => x.WriteAllText(Arg.Any<string>(), Arg.Any<string>())).Do(call => json = call.ArgAt<string>(1));
+        capture.When(x => x.WriteAllTextAtomic(Arg.Any<string>(), Arg.Any<string>())).Do(call => json = call.ArgAt<string>(1));
         new LinkGraphStore(capture).Save(graph, IndexPath);
 
         var graphPath = Path.Combine(IndexPath, Constants.GraphFileName);
