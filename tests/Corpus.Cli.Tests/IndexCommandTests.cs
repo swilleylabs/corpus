@@ -192,7 +192,7 @@ public class IndexCommandTests
         var engine = Substitute.For<ICorpusEngine>();
         // Both files are unchanged and skipped; they must still count as existing.
         engine.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()).Returns(false);
-        engine.RemoveMissing(Arg.Any<IEnumerable<string>>(), TestPaths.IndexPath).Returns(2);
+        engine.RemoveMissing(Arg.Any<IEnumerable<string>>(), TestPaths.IndexPath).Returns(["gone.md", "old.md"]);
         var a = Path.Combine(TestPaths.Root, "a.md");
         var b = Path.Combine(TestPaths.Root, "notes", "b.md");
         fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories).Returns([a, b]);

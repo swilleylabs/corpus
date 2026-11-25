@@ -17,7 +17,7 @@ var commands = new List<ICommand>
     new SearchCommand(console, fileSystem, engine),
     new OpenCommand(console, fileSystem),
     new NewCommand(console, fileSystem, engine, markdownParser),
-    new WatchCommand(console, fileSystem),
+    new WatchCommand(console, fileSystem, engine, markdownParser),
     new LinksCommand(console, fileSystem),
     new BacklinksCommand(console, fileSystem),
     new RelatedCommand(console, fileSystem, engine),

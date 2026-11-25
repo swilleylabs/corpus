@@ -134,7 +134,7 @@ corpus related event-sourcing
 | `corpus links <note \| n>` | A note's outgoing links, with broken and ambiguous ones flagged |
 | `corpus backlinks <note \| n>` | Notes that link to a note |
 | `corpus related <note \| n>` | Notes whose wording is most similar to a note |
-| `corpus watch [--limit <n>]` | Print note changes as they happen (doesn't re-index yet) |
+| `corpus watch [--limit <n>]` | Keep the index and link graph up to date as notes change. Never modifies notes |
 | `corpus mcp [--root <folder>]` | Run the read-only MCP server over stdio |
 
 `<note>` can be a path, filename, title, or alias, matched the same way as `[[links]]`. A number picks from the last list printed by `search`, `links`, `backlinks`, or `related`, so `corpus open <n>` works after any of them.
@@ -160,7 +160,7 @@ extra: {}
 ---
 ```
 
-Apart from creating notes with `corpus new`, this is the only time Corpus writes to your notes. You can also add:
+Apart from creating notes with `corpus new`, this is the only time Corpus writes to your notes. `corpus watch` never does this, so it can't change a file while you're editing it; it indexes the note as it is, and the next `corpus index` adds the front matter. You can also add:
 
 * `tags: [architecture, Event Sourcing]` to make notes findable by tag
 * `aliases: [ES]` to give a note other names that links and commands can use
@@ -232,7 +232,7 @@ The goal is simple:
 claude mcp add --scope user corpus -- dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll mcp --root ~/knowledge
 ```
 
-Its tools never write anything: `search`, `read_note`, `links`, `backlinks`, `related_notes`, `list_notes`, and `corpus_info` (link health and whether the index is out of date). They read the existing index, so keep it current with `corpus index`.
+Its tools never write anything: `search`, `read_note`, `links`, `backlinks`, `related_notes`, `list_notes`, and `corpus_info` (link health and whether the index is out of date). They read the existing index, so keep it current: run `corpus watch` alongside the server, or `corpus index` after editing.
 
 The [Corpus plugin for Claude Code](plugins/corpus/README.md) adds skills on top of it:
 
@@ -279,6 +279,7 @@ Done:
 * Core CLI (`init`, `new`, `index`, `search`, `open`)
 * Fast incremental indexing
 * Deleted and renamed notes drop out of search on the next index
+* `corpus watch` re-indexes as you edit
 * Link graph with backlinks, broken and ambiguous link reporting
 * Search that handles word forms and typos
 * Deterministic ranking with explainability
@@ -288,7 +289,6 @@ Done:
 Next:
 
 * Health checks in the CLI (`doctor`, `stats`)
-* Re-index automatically while `corpus watch` runs
 * Note type and recency in ranking
 * An installable `corpus` command
 * Optional read-only GUI for browsing the corpus, inspecting backlinks, and seeing why notes rank the way they do

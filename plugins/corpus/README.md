@@ -33,7 +33,7 @@ dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll init
 dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll index
 ```
 
-Run `index` again whenever notes change. The skills tell you when the index looks out of date.
+Run `index` again whenever notes change, or leave `corpus watch` running in your notes folder to keep the index current as you edit. The skills tell you when the index looks out of date.
 
 ### 2. Register the MCP server as `corpus`
 
