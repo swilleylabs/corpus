@@ -306,7 +306,7 @@ Corpus is built on a simple idea:
 
 ## License
 
-TBD
+Corpus is released under the [MIT License](LICENSE).
 
 ---
 
