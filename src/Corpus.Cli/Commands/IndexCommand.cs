@@ -48,7 +48,7 @@ public class IndexCommand(
                 var document = new CorpusDocument(filePath, content);
                 if (document.Content.FrontMatter is null)
                 {
-                    document = UpdateDocument(fullPath, markdown);
+                    document = UpdateDocument(fullPath, filePath, markdown);
                 }
 
                 var hash = force 
@@ -101,16 +101,18 @@ public class IndexCommand(
             || path.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}");
     }
 
-    private CorpusDocument UpdateDocument(string filePath, string markdown)
+    // Writes front matter to the file on disk, but keeps the document keyed by
+    // its corpus-relative path like every other indexed document.
+    private CorpusDocument UpdateDocument(string fullPath, string relativePath, string markdown)
     {
         var meta = new DocumentMeta
         {
-            CreatedAt = fileSystem.GetCreationTime(filePath)
+            CreatedAt = fileSystem.GetCreationTime(fullPath)
         };
         var fullMarkdown = markdownParser.Serialize(meta, markdown);
-        var document = new CorpusDocument(filePath, new CorpusDocumentContent(fullMarkdown, markdownParser));
+        var document = new CorpusDocument(relativePath, new CorpusDocumentContent(fullMarkdown, markdownParser));
 
-        fileSystem.WriteAllText(filePath, document.Content.Value);
+        fileSystem.WriteAllText(fullPath, document.Content.Value);
         return document;
     }
 }

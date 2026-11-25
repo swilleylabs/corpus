@@ -110,6 +110,28 @@ public class IndexCommandTests
     }
 
     [Fact]
+    public void Execute_IndexesDocumentsWithoutFrontMatter_UnderRelativePath()
+    {
+        var console = Substitute.For<IConsole>();
+        var fileSystem = CreateFileSystem();
+        var engine = Substitute.For<ICorpusEngine>();
+        var indexedDocuments = new List<CorpusDocument>();
+        engine.When(x => x.Index(Arg.Any<CorpusDocument>(), Arg.Any<string>(), Arg.Any<string>()))
+            .Do(call => indexedDocuments.Add(call.ArgAt<CorpusDocument>(0)));
+        var sut = CreateCommand(console, fileSystem, engine);
+
+        var fileWithoutFrontMatter = Path.Combine(TestPaths.Root, "notes", "no-frontmatter.md");
+        fileSystem.EnumerateFiles(TestPaths.Root, "*.md", SearchOption.AllDirectories)
+            .Returns([fileWithoutFrontMatter]);
+        fileSystem.ReadAllText(fileWithoutFrontMatter).Returns("# No Front Matter");
+
+        sut.Execute(["index"]);
+
+        var document = Assert.Single(indexedDocuments);
+        Assert.Equal(Path.Combine("notes", "no-frontmatter.md"), document.FilePath);
+    }
+
+    [Fact]
     public void Execute_ReturnsFive_WhenUnauthorizedAccessOccurs()
     {
         var console = Substitute.For<IConsole>();
