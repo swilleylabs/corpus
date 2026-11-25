@@ -15,7 +15,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout code
-      uses: actions/checkout@v1
-      
-    - name: .NET Build Core
-      run: dotnet build src/Corpus.Application/Corpus.Application.csproj -c Release /p:CI=true
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+
+    # Only the projects that ship and their tests: the GUI projects need MAUI workloads.
+    - name: Test
+      run: |
+        for project in tests/Corpus.Core.Tests tests/Corpus.Cli.Tests tests/Corpus.Engine.Lucene.Tests tests/Corpus.Mcp.Tests; do
+          dotnet test "$project" -c Release
+        done
+
+    # Catch packaging problems before a release does.
+    - name: Pack
+      run: |
+        for project in src/Corpus.Core src/Corpus.Engine.Lucene src/Corpus.Application src/Corpus.Cli; do
+          dotnet pack "$project" -c Release -o ./nupkg -p:Version=0.0.0-ci
+        done
