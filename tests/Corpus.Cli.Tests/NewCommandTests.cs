@@ -54,6 +54,20 @@ public class NewCommandTests
         engine.Received(1).Index(Arg.Is<CorpusDocument>(d => d.FilePath == "Notes (1).md"), IndexPath, "");
     }
 
+    [Fact]
+    public void Execute_OldIndexFormat_CreatesTheNoteAndSaysItIsNotSearchableYet()
+    {
+        var (console, fileSystem, engine) = Create(currentDirectory: Root);
+        engine.Index(Arg.Any<CorpusDocument>(), IndexPath, "").Returns(_ => throw new IndexOutOfDateException());
+
+        var result = new NewCommand(console, fileSystem, engine, new MarkdownParser()).Execute(["new", "Notes"]);
+
+        Assert.Equal(0, result);
+        fileSystem.Received(1).WriteAllText(Path.Combine(Root, "Notes.md"), Arg.Any<string>());
+        console.Received(1).WriteLine("Created Notes.md");
+        console.Received(1).WriteLineWarning(Arg.Is<string>(m => m.Contains("isn't searchable yet") && m.Contains("`corpus index`")));
+    }
+
     private static (IConsole, IFileSystem, ICorpusEngine) Create(string currentDirectory)
     {
         var console = Substitute.For<IConsole>();

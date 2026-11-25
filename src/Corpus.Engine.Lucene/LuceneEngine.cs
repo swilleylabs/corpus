@@ -44,8 +44,20 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
     private static readonly string[] ExactFields =
         [IndexFields.TitleExact, IndexFields.HeadingsExact, IndexFields.TagsExact, IndexFields.BodyExact];
 
+    /// <summary>
+    /// Throws <see cref="IndexOutOfDateException"/> for an index in an older format: adding
+    /// to it would mix formats, and writing the marker afterwards would hide that it needs a rebuild.
+    /// </summary>
     public bool Index(CorpusDocument document, string indexPath, string newHash)
     {
+        if (NeedsRebuild(indexPath))
+            throw new IndexOutOfDateException();
+
+        // Before the first commit, so an index that exists always has its format marker.
+        // Otherwise a reader (the MCP server, `corpus search` while `watch` runs) could see
+        // a brand-new index without one and take it for an old format.
+        WriteFormatMarker(indexPath);
+
         var path = SearchItem.NormalizePath(document.FilePath);
 
         // An empty hash means "force": always (re)index.
@@ -82,7 +94,6 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
             writer.Commit();
         }
 
-        WriteFormatMarker(indexPath);
         return true;
     }
 
@@ -325,8 +336,12 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
     private void WriteFormatMarker(string indexPath)
     {
         var markerPath = fileSystem.PathCombine(indexPath, FormatFileName);
-        if (!fileSystem.FileExists(markerPath) || fileSystem.ReadAllText(markerPath).Trim() != IndexFormat)
-            fileSystem.WriteAllTextAtomic(markerPath, IndexFormat); // a half-written marker would read as an old format
+        if (fileSystem.FileExists(markerPath) && fileSystem.ReadAllText(markerPath).Trim() == IndexFormat)
+            return;
+
+        // Written before Lucene first opens the folder, so create it here.
+        fileSystem.CreateDirectory(indexPath);
+        fileSystem.WriteAllTextAtomic(markerPath, IndexFormat); // a half-written marker would read as an old format
     }
 
     private static string Truncate(string text) =>
