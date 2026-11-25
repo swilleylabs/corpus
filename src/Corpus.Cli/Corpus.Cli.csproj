@@ -17,4 +17,8 @@
       <ProjectReference Include="..\Corpus.Mcp\Corpus.Mcp.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="Corpus.Cli.Tests" />
+    </ItemGroup>
+
 </Project>

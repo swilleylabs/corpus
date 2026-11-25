@@ -104,7 +104,7 @@ public sealed class LuceneEngineIndexTests : IDisposable
 
         var removed = _sut.RemoveMissing(["kafka.md"], _indexPath);
 
-        Assert.Equal(1, removed);
+        Assert.Equal(["orleans.md"], removed);
         Assert.Equal(["kafka.md"], Search("actors").Select(h => h.Path));
     }
 
@@ -114,7 +114,7 @@ public sealed class LuceneEngineIndexTests : IDisposable
         IndexIncremental("work/old-plan.md", "# Plan\n\nActors everywhere.");
         IndexIncremental("work/plan.md", "# Plan\n\nActors everywhere.");
 
-        Assert.Equal(1, _sut.RemoveMissing(["work/plan.md"], _indexPath));
+        Assert.Equal(["work/old-plan.md"], _sut.RemoveMissing(["work/plan.md"], _indexPath));
         Assert.Equal(["work/plan.md"], Search("actors").Select(h => h.Path));
     }
 
@@ -123,8 +123,8 @@ public sealed class LuceneEngineIndexTests : IDisposable
     {
         IndexIncremental(@"work\plan.md", "# Plan\n\nActors.");
 
-        Assert.Equal(0, _sut.RemoveMissing([@"work\plan.md"], _indexPath));
-        Assert.Equal(0, _sut.RemoveMissing(["work/plan.md"], _indexPath));
+        Assert.Empty(_sut.RemoveMissing([@"work\plan.md"], _indexPath));
+        Assert.Empty(_sut.RemoveMissing(["work/plan.md"], _indexPath));
         Assert.Single(Search("actors"));
     }
 
@@ -134,7 +134,7 @@ public sealed class LuceneEngineIndexTests : IDisposable
         IndexIncremental("Plan.md", "# Plan\n\nActors.");
         IndexIncremental("plan.md", "# Plan\n\nActors.");
 
-        Assert.Equal(1, _sut.RemoveMissing(["plan.md"], _indexPath));
+        Assert.Equal(["Plan.md"], _sut.RemoveMissing(["plan.md"], _indexPath));
         Assert.Equal(["plan.md"], Search("actors").Select(h => h.Path));
     }
 
@@ -147,7 +147,7 @@ public sealed class LuceneEngineIndexTests : IDisposable
         IndexIncremental("Event Sourcing.md", "# Event Sourcing\n\nEvents.");
         Assert.Equal(2, Search("events").Count);
 
-        Assert.Equal(1, _sut.RemoveMissing(["Event Sourcing.md"], _indexPath));
+        Assert.Equal([SearchItem.NormalizePath(absolute)], _sut.RemoveMissing(["Event Sourcing.md"], _indexPath));
         Assert.Equal(["Event Sourcing.md"], Search("events").Select(h => h.Path));
     }
 
@@ -157,9 +157,9 @@ public sealed class LuceneEngineIndexTests : IDisposable
         IndexIncremental("a.md", "# A\n\nActors.");
         IndexIncremental("b.md", "# B\n\nActors.");
 
-        Assert.Equal(1, _sut.RemoveMissing(["a.md"], _indexPath));
-        Assert.Equal(0, _sut.RemoveMissing(["a.md"], _indexPath));
-        Assert.Equal(1, _sut.RemoveMissing([], _indexPath));
+        Assert.Equal(["b.md"], _sut.RemoveMissing(["a.md"], _indexPath));
+        Assert.Empty(_sut.RemoveMissing(["a.md"], _indexPath));
+        Assert.Equal(["a.md"], _sut.RemoveMissing([], _indexPath));
         Assert.Empty(Search("actors"));
     }
 
@@ -178,8 +178,8 @@ public sealed class LuceneEngineIndexTests : IDisposable
     [Fact]
     public void RemoveMissing_NoIndex_RemovesNothing()
     {
-        Assert.Equal(0, _sut.RemoveMissing(["a.md"], _indexPath));
-        Assert.Equal(0, _sut.RemoveMissing(["a.md"], Path.Combine(_indexPath, "does-not-exist")));
+        Assert.Empty(_sut.RemoveMissing(["a.md"], _indexPath));
+        Assert.Empty(_sut.RemoveMissing(["a.md"], Path.Combine(_indexPath, "does-not-exist")));
     }
 
     // Mirrors IndexCommand: incremental runs pass the content hash, --force passes "".

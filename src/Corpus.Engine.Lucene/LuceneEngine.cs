@@ -86,10 +86,10 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
         return true;
     }
 
-    public int RemoveMissing(IEnumerable<string> existingPaths, string indexPath)
+    public IReadOnlyList<string> RemoveMissing(IEnumerable<string> existingPaths, string indexPath)
     {
         if (!fileSystem.DirectoryExists(indexPath))
-            return 0;
+            return [];
 
         // Ordinal: on a case-insensitive disk, renaming Plan.md to plan.md must still
         // remove the "Plan.md" entry, because the note is now indexed as "plan.md".
@@ -97,16 +97,16 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
 
         using LuceneDirectory indexDir = FSDirectory.Open(indexPath);
         if (!DirectoryReader.IndexExists(indexDir))
-            return 0;
+            return [];
 
         List<string> missing;
         using (var reader = DirectoryReader.Open(indexDir))
         {
-            missing = IndexedPaths(reader).Where(p => !existing.Contains(p)).ToList();
+            missing = IndexedPaths(reader).Where(p => !existing.Contains(p)).Order(StringComparer.Ordinal).ToList();
         }
 
         if (missing.Count == 0)
-            return 0;
+            return [];
 
         using var writer = new IndexWriter(indexDir, new IndexWriterConfig(LuceneVersion, CreateAnalyzer())
         {
@@ -115,7 +115,7 @@ public class LuceneEngine(IFileSystem fileSystem) : ICorpusEngine
         writer.DeleteDocuments(missing.Select(p => new Term(IndexFields.FilePath, p)).ToArray());
         writer.Commit();
 
-        return missing.Count;
+        return missing;
     }
 
     /// <summary>Distinct stored paths of every live document, reading only the path field.</summary>

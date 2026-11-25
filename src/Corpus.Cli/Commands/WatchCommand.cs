@@ -1,12 +1,27 @@
+using Corpus.Cli.Watching;
+using Corpus.Core;
+using Corpus.Core.Indexing;
 using Corpus.Core.IO;
 using SystemConsole = System.Console;
 
 namespace Corpus.Cli.Commands;
 
+/// <summary>
+/// corpus watch: keeps the index current while it runs. Indexes once at start, then
+/// after each burst of file changes runs the same incremental pass as `corpus index`,
+/// except that it never writes front matter, so files you're editing are never touched.
+/// </summary>
 public class WatchCommand(
     IConsole console,
-    IFileSystem fileSystem) : ICommand
+    IFileSystem fileSystem,
+    ICorpusEngine engine,
+    IMarkdownParser markdownParser) : ICommand
 {
+    private static readonly TimeSpan LoopInterval = TimeSpan.FromMilliseconds(100);
+    private const int MaxNamesShown = 3;
+
+    private HashSet<string> _knownProblems = [];
+
     public bool Use(string command)
     {
         return command.Equals("watch", StringComparison.CurrentCultureIgnoreCase);
@@ -30,83 +45,14 @@ public class WatchCommand(
 
         try
         {
-            var root = findResult.Root;
-            var stopSignal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var observedCount = 0;
-
-            using var watcher = new FileSystemWatcher(root, "*.md");
-            watcher.IncludeSubdirectories = true;
-            watcher.NotifyFilter = NotifyFilters.FileName
-                                   | NotifyFilters.LastWrite
-                                   | NotifyFilters.CreationTime
-                                   | NotifyFilters.Size;
-
-            FileSystemEventHandler onCreated = (_, e) =>
-                HandleEvent("CREATED", root, e.FullPath, limit, ref observedCount, stopSignal);
-
-            FileSystemEventHandler onChanged = (_, e) =>
-                HandleEvent("UPDATED", root, e.FullPath, limit, ref observedCount, stopSignal);
-
-            FileSystemEventHandler onDeleted = (_, e) =>
-                HandleEvent("DELETED", root, e.FullPath, limit, ref observedCount, stopSignal);
-
-            RenamedEventHandler onRenamed = (_, e) =>
+            // Rebuilding drops the whole index; leave that to an explicit `corpus index`.
+            if (engine.NeedsRebuild(findResult.IndexDir.Path))
             {
-                if (IsIgnored(e.FullPath))
-                    return;
-
-                var oldPath = ToRelativePathOrOriginal(root, e.OldFullPath);
-                var newPath = ToRelativePathOrOriginal(root, e.FullPath);
-                var count = Interlocked.Increment(ref observedCount);
-
-                console.WriteLine($"[{DateTime.Now:HH:mm:ss}] RENAMED  {oldPath} -> {newPath}");
-
-                if (limit.HasValue && count >= limit.Value)
-                    stopSignal.TrySetResult(true);
-            };
-
-            ErrorEventHandler onError = (_, e) =>
-            {
-                console.WriteLineError($"[{DateTime.Now:HH:mm:ss}] WATCHER ERROR: {e.GetException().Message}");
-            };
-
-            ConsoleCancelEventHandler cancelHandler = (_, e) =>
-            {
-                e.Cancel = true;
-                stopSignal.TrySetResult(true);
-            };
-
-            watcher.Created += onCreated;
-            watcher.Changed += onChanged;
-            watcher.Deleted += onDeleted;
-            watcher.Renamed += onRenamed;
-            watcher.Error += onError;
-            SystemConsole.CancelKeyPress += cancelHandler;
-
-            try
-            {
-                console.WriteLine($"Watching {root}");
-                console.WriteLine("Events: created, updated, deleted, renamed (*.md)");
-                console.WriteLine(limit.HasValue
-                    ? $"Will stop after {limit.Value} event(s)."
-                    : "Press Ctrl+C to stop.");
-
-                watcher.EnableRaisingEvents = true;
-                stopSignal.Task.GetAwaiter().GetResult();
-
-                console.WriteLine($"Stopped watcher after {observedCount} event(s).");
-                return 0;
+                console.WriteLineError(new IndexOutOfDateException().Message);
+                return 6;
             }
-            finally
-            {
-                watcher.EnableRaisingEvents = false;
-                watcher.Created -= onCreated;
-                watcher.Changed -= onChanged;
-                watcher.Deleted -= onDeleted;
-                watcher.Renamed -= onRenamed;
-                watcher.Error -= onError;
-                SystemConsole.CancelKeyPress -= cancelHandler;
-            }
+
+            return Watch(findResult, limit);
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -120,43 +66,170 @@ public class WatchCommand(
         }
     }
 
-    private void HandleEvent(
-        string kind,
-        string root,
-        string fullPath,
-        int? limit,
-        ref int observedCount,
-        TaskCompletionSource<bool> stopSignal)
+    private int Watch(CorpusPathFindResult corpus, int? limit)
     {
-        if (IsIgnored(fullPath))
-            return;
+        var root = corpus.Root;
+        var indexer = new CorpusIndexer(fileSystem, engine, markdownParser);
+        var batch = new ChangeBatch();
+        using var wake = new AutoResetEvent(false);
+        using var stop = new CancellationTokenSource();
+        var observedCount = 0;
+        var overflowed = 0;
 
-        var relativePath = ToRelativePathOrOriginal(root, fullPath);
-        var count = Interlocked.Increment(ref observedCount);
+        void OnChange(string fullPath)
+        {
+            if (!IsRelevant(fullPath))
+                return;
 
-        console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {kind,-8} {relativePath}");
+            batch.Record(DateTime.UtcNow);
+            var count = Interlocked.Increment(ref observedCount);
+            if (limit.HasValue && count >= limit.Value)
+                stop.Cancel();
+            wake.Set();
+        }
 
-        if (limit.HasValue && count >= limit.Value)
-            stopSignal.TrySetResult(true);
+        // All files, not just *.md: renaming or deleting a folder raises no .md events.
+        using var watcher = new FileSystemWatcher(root, "*");
+        watcher.IncludeSubdirectories = true;
+        watcher.NotifyFilter = NotifyFilters.FileName
+                               | NotifyFilters.DirectoryName
+                               | NotifyFilters.LastWrite
+                               | NotifyFilters.CreationTime
+                               | NotifyFilters.Size;
+
+        FileSystemEventHandler onFileEvent = (_, e) => OnChange(e.FullPath);
+        RenamedEventHandler onRenamed = (_, e) =>
+        {
+            OnChange(e.OldFullPath);
+            OnChange(e.FullPath);
+        };
+        ErrorEventHandler onError = (_, _) =>
+        {
+            // Usually the OS event buffer overflowed and events were lost: rescan everything.
+            Interlocked.Exchange(ref overflowed, 1);
+            batch.Record(DateTime.UtcNow);
+            wake.Set();
+        };
+        ConsoleCancelEventHandler onCancel = (_, e) =>
+        {
+            e.Cancel = true;
+            stop.Cancel();
+            wake.Set();
+        };
+
+        watcher.Created += onFileEvent;
+        watcher.Changed += onFileEvent;
+        watcher.Deleted += onFileEvent;
+        watcher.Renamed += onRenamed;
+        watcher.Error += onError;
+        SystemConsole.CancelKeyPress += onCancel;
+
+        try
+        {
+            console.WriteLine($"Watching {root}");
+            console.WriteLine("Keeping the search index and link graph up to date. Notes are never modified.");
+            console.WriteLine(limit.HasValue
+                ? $"Will stop after {limit.Value} change event(s)."
+                : "Press Ctrl+C to stop.");
+
+            // Start listening before the first pass so changes made during it aren't missed.
+            watcher.EnableRaisingEvents = true;
+            RunPass(indexer, corpus, initial: true);
+
+            while (!stop.IsCancellationRequested)
+            {
+                wake.WaitOne(LoopInterval);
+
+                if (Interlocked.Exchange(ref overflowed, 0) == 1)
+                    console.WriteLineWarning($"[{Now()}] Too many changes at once; rescanning all notes.");
+
+                if (batch.TakeIfDue(DateTime.UtcNow))
+                    RunPass(indexer, corpus, initial: false);
+            }
+
+            // Don't leave changes that arrived just before stopping unindexed.
+            if (batch.TakeAll())
+                RunPass(indexer, corpus, initial: false);
+
+            console.WriteLine($"Stopped watching after {observedCount} change event(s).");
+            return 0;
+        }
+        finally
+        {
+            watcher.EnableRaisingEvents = false;
+            watcher.Created -= onFileEvent;
+            watcher.Changed -= onFileEvent;
+            watcher.Deleted -= onFileEvent;
+            watcher.Renamed -= onRenamed;
+            watcher.Error -= onError;
+            SystemConsole.CancelKeyPress -= onCancel;
+        }
     }
 
-    private string ToRelativePathOrOriginal(string root, string fullPath)
+    private void RunPass(CorpusIndexer indexer, CorpusPathFindResult corpus, bool initial)
     {
         try
         {
-            return fileSystem.GetRelativePath(root, fullPath);
+            var result = indexer.Run(corpus, force: false, writeFrontMatter: false);
+
+            var problems = LinkProblemReport.Problems(result.Graph);
+            var newProblems = problems.Where(p => !_knownProblems.Contains(LinkProblemReport.Key(p))).ToList();
+            _knownProblems = problems.Select(LinkProblemReport.Key).ToHashSet();
+
+            if (initial)
+            {
+                console.WriteLine($"[{Now()}] Indexed {result.Indexed.Count} of {result.NoteCount} note(s) · " +
+                                  LinkProblemReport.Summary(result.Graph));
+                LinkProblemReport.WriteWarnings(console, problems);
+                return;
+            }
+
+            // Stay quiet when a burst of events changed nothing (e.g. an editor's temp file).
+            if (!result.ChangedAnything && newProblems.Count == 0)
+                return;
+
+            console.WriteLine($"[{Now()}] {DescribeChanges(result)} · {LinkProblemReport.Summary(result.Graph)}");
+            LinkProblemReport.WriteWarnings(console, newProblems);
         }
-        catch
+        catch (Exception ex)
         {
-            return fullPath;
+            // e.g. `corpus index` holds the index lock right now. The next change retries.
+            console.WriteLineError($"[{Now()}] Index failed: {ex.Message} Will retry on the next change.");
         }
     }
 
-    private static bool IsIgnored(string fullPath)
+    internal static string DescribeChanges(IndexResult result)
     {
-        return fullPath.Contains($"{Path.DirectorySeparatorChar}.corpus{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
-               || fullPath.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
+        var parts = new List<string>();
+        if (result.Indexed.Count > 0)
+            parts.Add($"indexed {Names(result.Indexed)}");
+        if (result.Removed.Count > 0)
+            parts.Add($"removed {Names(result.Removed)}");
+
+        return parts.Count > 0 ? string.Join(" · ", parts) : "no note changes";
+
+        static string Names(IReadOnlyList<string> paths) =>
+            paths.Count <= MaxNamesShown ? string.Join(", ", paths) : $"{paths.Count} notes";
     }
+
+    /// <summary>
+    /// Whether a file event can affect the index: a note, or something without an
+    /// extension (usually a folder), outside .corpus/ and .git/.
+    /// </summary>
+    internal static bool IsRelevant(string fullPath)
+    {
+        var separator = Path.DirectorySeparatorChar;
+        if (fullPath.Contains($"{separator}{Constants.CorpusDirName}{separator}", StringComparison.OrdinalIgnoreCase) ||
+            fullPath.Contains($"{separator}.git{separator}", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var extension = Path.GetExtension(fullPath);
+        return extension.Length == 0 || extension.Equals(".md", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Now() => DateTime.Now.ToString("HH:mm:ss");
 
     private static bool TryParseLimit(string[] args, out int? limit, out string error)
     {

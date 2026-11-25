@@ -6,9 +6,9 @@ public interface ICorpusEngine
 
     /// <summary>
     /// Removes every indexed note whose path is not in <paramref name="existingPaths"/>
-    /// (corpus-relative; '\' and '/' are treated alike, case matters). Returns how many were removed.
+    /// (corpus-relative; '\' and '/' are treated alike, case matters). Returns the removed paths, sorted.
     /// </summary>
-    int RemoveMissing(IEnumerable<string> existingPaths, string indexPath);
+    IReadOnlyList<string> RemoveMissing(IEnumerable<string> existingPaths, string indexPath);
 
     /// <summary>
     /// Ranked keyword search. When nothing matches, engines may fall back to close
