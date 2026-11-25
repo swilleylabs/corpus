@@ -98,6 +98,22 @@ public class LinkGraphBuilderTests
     }
 
     [Fact]
+    public void ResolveNote_ExactPathFirst_ThenLinkRules()
+    {
+        var graph = LinkGraphBuilder.Build(
+        [
+            Doc("work/index.md", "# Work"),
+            Doc("home/index.md", "# Home"),
+            Doc("es.md", "---\naliases: [ES]\n---\n# Event Sourcing")
+        ]);
+
+        Assert.Equal("work/index.md", graph.ResolveNote(@"work\index.md").Path);
+        Assert.Equal("es.md", graph.ResolveNote("Event Sourcing").Path);
+        Assert.Equal(LinkStatus.Ambiguous, graph.ResolveNote("index").Status);
+        Assert.Equal(LinkStatus.Broken, graph.ResolveNote("../../etc/passwd").Status);
+    }
+
+    [Fact]
     public void Store_RoundTripsGraph()
     {
         var dir = Path.Combine(Path.GetTempPath(), "corpus-tests", Guid.NewGuid().ToString("N"));

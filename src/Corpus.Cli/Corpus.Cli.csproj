@@ -14,6 +14,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Corpus.Application\Corpus.Application.csproj" />
+      <ProjectReference Include="..\Corpus.Mcp\Corpus.Mcp.csproj" />
     </ItemGroup>
 
 </Project>

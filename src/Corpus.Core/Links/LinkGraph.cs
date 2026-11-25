@@ -40,6 +40,20 @@ public sealed class LinkGraph
     public GraphNote? FindNote(string path) =>
         Notes.FirstOrDefault(n => PathEquals(n.Path, path));
 
+    /// <summary>
+    /// Finds the note a person or tool means: an exact corpus-relative path first,
+    /// then the same rules used for [[links]] (id, alias, path or filename, title).
+    /// Only notes in the graph can match, so this never reaches files outside the corpus.
+    /// </summary>
+    public LinkResolution ResolveNote(string reference)
+    {
+        var exact = FindNote(reference.Trim());
+        if (exact is not null)
+            return new LinkResolution(LinkStatus.Resolved, exact.Path, []);
+
+        return new LinkResolver(Notes).Resolve(reference);
+    }
+
     /// <summary>Resolved links pointing at <paramref name="path"/>, from other notes.</summary>
     public IReadOnlyList<GraphLink> Backlinks(string path) =>
         Links.Where(l => l.Status == LinkStatus.Resolved && PathEquals(l.Target, path)).ToList();
