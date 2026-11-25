@@ -8,6 +8,20 @@
         <AssemblyName>corpus</AssemblyName>
     </PropertyGroup>
 
+    <!-- Packed as a .NET tool: installing the SwilleyLabs.Corpus tool globally adds the `corpus` command. -->
+    <PropertyGroup>
+        <PackAsTool>true</PackAsTool>
+        <ToolCommandName>corpus</ToolCommandName>
+        <PackageId>SwilleyLabs.Corpus</PackageId>
+        <Authors>Robert Swilley</Authors>
+        <Description>The corpus command: a local-first knowledge system that indexes your markdown notes for ranked search, [[links]] and backlinks, related notes, health checks, and a read-only MCP server.</Description>
+        <PackageProjectUrl>https://github.com/swilleylabs/corpus</PackageProjectUrl>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageTags>knowledge-base;notes;markdown;search;wiki-links;mcp;cli;dotnet-tool</PackageTags>
+        <!-- Keep working when only a newer .NET runtime is installed. -->
+        <RollForward>Major</RollForward>
+    </PropertyGroup>
+
     <ItemGroup>
       <PackageReference Include="CommandLineParser" Version="2.9.1" />
     </ItemGroup>

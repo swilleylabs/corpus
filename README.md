@@ -82,23 +82,35 @@ It augments them.
 
 ## Getting Started
 
-> ⚠️ Corpus is under active development. There's no installer yet; build it from source.
+> ⚠️ Corpus is under active development.
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Corpus installs as a [.NET tool](https://learn.microsoft.com/dotnet/core/tools/global-tools) that adds the `corpus` command. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+**From source:**
 
 ```bash
 git clone https://github.com/swilleylabs/corpus.git
 cd corpus
-dotnet build src/Corpus.Cli
+scripts/install.sh
 ```
 
-Then make `corpus` easy to run, for example with a shell alias:
+On Windows, run `pwsh scripts/install.ps1`. Run the script again to upgrade.
+
+**From NuGet**, once a release has been published there:
 
 ```bash
-alias corpus="dotnet $PWD/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll"
+dotnet tool install --global SwilleyLabs.Corpus
 ```
 
-Build `src/Corpus.Cli` rather than the whole solution: the solution also contains GUI projects that need the .NET MAUI workloads.
+Upgrade with `dotnet tool update --global SwilleyLabs.Corpus` and remove with `dotnet tool uninstall --global SwilleyLabs.Corpus`.
+
+Check it worked:
+
+```bash
+corpus --version
+```
+
+If `corpus` isn't found, add `~/.dotnet/tools` to your `PATH`. If it says *You must install .NET to run this application* and you installed .NET with Homebrew, add `export DOTNET_ROOT="$(brew --prefix dotnet)/libexec"` to your shell profile. The install script checks both and tells you what to add.
 
 ### Example
 
@@ -118,7 +130,7 @@ corpus backlinks event-sourcing
 corpus related event-sourcing
 ```
 
-`corpus init` sets up the current folder. `corpus open` opens a result in the editor named by `default_editor` in `.corpus/config.toml` (`code` by default).
+`corpus init` sets up the current folder. `corpus help` lists every command. `corpus open` opens a result in the editor named by `default_editor` in `.corpus/config.toml` (`code` by default).
 
 ---
 
@@ -231,7 +243,13 @@ The goal is simple:
 `corpus mcp` runs a local, read-only MCP server, so Claude Code and Claude Desktop can search and read your notes:
 
 ```bash
-claude mcp add --scope user corpus -- dotnet /path/to/corpus/src/Corpus.Cli/bin/Debug/net10.0/corpus.dll mcp --root ~/knowledge
+claude mcp add --scope user corpus -- corpus mcp --root ~/knowledge
+```
+
+MCP clients don't always load your shell profile. If the server doesn't start, use the full path to the command, and with Homebrew .NET pass `DOTNET_ROOT` too:
+
+```bash
+claude mcp add --scope user --env DOTNET_ROOT="$(brew --prefix dotnet)/libexec" corpus -- ~/.dotnet/tools/corpus mcp --root ~/knowledge
 ```
 
 Its tools never write anything: `search`, `read_note`, `links`, `backlinks`, `related_notes`, `list_notes`, and `corpus_info` (link health and whether the index is out of date). They read the existing index, so keep it current: run `corpus watch` alongside the server, or `corpus index` after editing.
@@ -283,6 +301,7 @@ Done:
 * Deleted and renamed notes drop out of search on the next index
 * `corpus watch` re-indexes as you edit
 * Health checks and an overview in the CLI (`doctor`, `stats`)
+* Installable as a .NET tool (`corpus` command)
 * Link graph with backlinks, broken and ambiguous link reporting
 * Search that handles word forms and typos
 * Deterministic ranking with explainability
@@ -292,8 +311,23 @@ Done:
 Next:
 
 * Note type and recency in ranking
-* An installable `corpus` command
 * Optional read-only GUI for browsing the corpus, inspecting backlinks, and seeing why notes rank the way they do
+
+---
+
+## Development
+
+```bash
+dotnet build src/Corpus.Cli
+dotnet test tests/Corpus.Core.Tests
+dotnet test tests/Corpus.Cli.Tests
+dotnet test tests/Corpus.Engine.Lucene.Tests
+dotnet test tests/Corpus.Mcp.Tests
+```
+
+Build and test these projects rather than the whole solution: the solution also contains GUI projects that need the .NET MAUI workloads.
+
+**Releasing:** publishing a GitHub release runs the tests, then publishes the libraries and the `corpus` tool to NuGet at the release tag's version, and attaches the tool package to the release. Tags look like `v1.1.0`. NuGet already has 1.0.0, so use a higher version.
 
 ---
 

@@ -26,5 +26,5 @@ var commands = new List<ICommand>
     new McpCommand(fileSystem)
 };
 
-var commandParser = new CommandParser(commands);
+var commandParser = new CommandParser(commands, console);
 return commandParser.Parse(args);
