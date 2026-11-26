@@ -23,6 +23,7 @@ var commands = new List<ICommand>
     new RelatedCommand(console, fileSystem, engine),
     new DoctorCommand(console, fileSystem, engine, markdownParser),
     new StatsCommand(console, fileSystem, engine, markdownParser),
+    new SiteCommand(console, fileSystem, engine, markdownParser),
     new McpCommand(fileSystem)
 };
 

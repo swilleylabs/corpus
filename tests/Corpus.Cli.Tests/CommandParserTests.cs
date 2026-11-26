@@ -26,7 +26,7 @@ public class CommandParserTests
     [Fact]
     public void HelpText_ListsEveryCommand()
     {
-        foreach (var name in new[] { "init", "new", "index", "search", "open", "links", "backlinks", "related", "watch", "doctor", "stats", "mcp" })
+        foreach (var name in new[] { "init", "new", "index", "search", "open", "links", "backlinks", "related", "watch", "doctor", "stats", "site", "mcp" })
             Assert.Contains($"\n  {name} ", CommandParser.HelpText.ReplaceLineEndings("\n"));
     }
 
