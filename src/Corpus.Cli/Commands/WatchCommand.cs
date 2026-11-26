@@ -1,7 +1,9 @@
 using Corpus.Cli.Watching;
 using Corpus.Core;
+using Corpus.Core.Health;
 using Corpus.Core.Indexing;
 using Corpus.Core.IO;
+using Corpus.Core.Site;
 using SystemConsole = System.Console;
 
 namespace Corpus.Cli.Commands;
@@ -10,6 +12,7 @@ namespace Corpus.Cli.Commands;
 /// corpus watch: keeps the index current while it runs. Indexes once at start, then
 /// after each burst of file changes runs the same incremental pass as `corpus index`,
 /// except that it never writes front matter, so files you're editing are never touched.
+/// With --site it also rebuilds the `corpus site` pages after each pass that changed notes.
 /// </summary>
 public class WatchCommand(
     IConsole console,
@@ -19,8 +22,11 @@ public class WatchCommand(
 {
     private static readonly TimeSpan LoopInterval = TimeSpan.FromMilliseconds(100);
     private const int MaxNamesShown = 3;
+    private const string Usage = "Usage: corpus watch [--site] [--limit <n>]";
 
     private HashSet<string> _knownProblems = [];
+    private bool _site;
+    private bool _siteStale = true;
 
     public bool Use(string command)
     {
@@ -36,10 +42,10 @@ public class WatchCommand(
             return 3;
         }
 
-        if (!TryParseLimit(args, out var limit, out var parseError))
+        if (!TryParseOptions(args, out var limit, out _site, out var parseError))
         {
             console.WriteLineError(parseError);
-            console.WriteLineError("Usage: corpus watch [--limit <n>]");
+            console.WriteLineError(Usage);
             return 2;
         }
 
@@ -127,7 +133,9 @@ public class WatchCommand(
         try
         {
             console.WriteLine($"Watching {root}");
-            console.WriteLine("Keeping the search index and link graph up to date. Notes are never modified.");
+            console.WriteLine(_site
+                ? "Keeping the search index, link graph and web pages up to date. Notes are never modified."
+                : "Keeping the search index and link graph up to date. Notes are never modified.");
             console.WriteLine(limit.HasValue
                 ? $"Will stop after {limit.Value} change event(s)."
                 : "Press Ctrl+C to stop.");
@@ -171,6 +179,7 @@ public class WatchCommand(
         try
         {
             var result = indexer.Run(corpus, force: false, writeFrontMatter: false);
+            var siteStatus = _site && (_siteStale || result.ChangedAnything) ? UpdateSite(corpus) : "";
 
             var problems = LinkProblemReport.Problems(result.Graph);
             var newProblems = problems.Where(p => !_knownProblems.Contains(LinkProblemReport.Key(p))).ToList();
@@ -179,22 +188,48 @@ public class WatchCommand(
             if (initial)
             {
                 console.WriteLine($"[{Now()}] Indexed {result.Indexed.Count} of {result.NoteCount} note(s) · " +
-                                  LinkProblemReport.Summary(result.Graph));
+                                  LinkProblemReport.Summary(result.Graph) + siteStatus);
+                if (_site && !_siteStale)
+                    console.WriteLine($"  open: {new Uri(SiteGenerator.IndexPagePath(fileSystem, corpus)).AbsoluteUri}");
                 LinkProblemReport.WriteWarnings(console, problems);
                 return;
             }
 
             // Stay quiet when a burst of events changed nothing (e.g. an editor's temp file).
-            if (!result.ChangedAnything && newProblems.Count == 0)
+            if (!result.ChangedAnything && newProblems.Count == 0 && siteStatus.Length == 0)
                 return;
 
-            console.WriteLine($"[{Now()}] {DescribeChanges(result)} · {LinkProblemReport.Summary(result.Graph)}");
+            console.WriteLine($"[{Now()}] {DescribeChanges(result)} · {LinkProblemReport.Summary(result.Graph)}{siteStatus}");
             LinkProblemReport.WriteWarnings(console, newProblems);
         }
         catch (Exception ex)
         {
             // e.g. `corpus index` holds the index lock right now. The next change retries.
             console.WriteLineError($"[{Now()}] Index failed: {ex.Message} Will retry on the next change.");
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the web pages from the index just written. Returns text for the status line;
+    /// on failure reports the error and tries again after the next pass.
+    /// </summary>
+    private string UpdateSite(CorpusPathFindResult corpus)
+    {
+        try
+        {
+            var health = new CorpusHealth(fileSystem, engine, markdownParser).Inspect(corpus, readNotes: true);
+            if (health.Graph is null)
+                throw new InvalidOperationException("The link graph wasn't written.");
+
+            var site = new SiteGenerator(fileSystem, engine, markdownParser).Generate(corpus, health.Graph, health);
+            _siteStale = false;
+            return $" · wrote {site.NotePageCount} note page{(site.NotePageCount == 1 ? "" : "s")}";
+        }
+        catch (Exception ex)
+        {
+            _siteStale = true;
+            console.WriteLineError($"[{Now()}] Site update failed: {ex.Message} Will retry on the next change.");
+            return "";
         }
     }
 
@@ -231,14 +266,21 @@ public class WatchCommand(
 
     private static string Now() => DateTime.Now.ToString("HH:mm:ss");
 
-    private static bool TryParseLimit(string[] args, out int? limit, out string error)
+    private static bool TryParseOptions(string[] args, out int? limit, out bool site, out string error)
     {
         limit = null;
+        site = false;
         error = string.Empty;
 
         for (var i = 1; i < args.Length; i++)
         {
             var arg = args[i];
+            if (arg.Equals("--site", StringComparison.OrdinalIgnoreCase))
+            {
+                site = true;
+                continue;
+            }
+
             if (!arg.Equals("--limit", StringComparison.OrdinalIgnoreCase))
             {
                 error = $"Unknown option: {arg}";

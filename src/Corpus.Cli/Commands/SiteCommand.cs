@@ -62,7 +62,7 @@ public class SiteCommand(
 
             if (!health.Index.UpToDate)
                 console.WriteLineWarning("The index is out of date, so the site may be missing recent changes. " +
-                                         "Run `corpus index` (or keep `corpus watch` running), then `corpus site` again.");
+                                         "Run `corpus index` and then `corpus site` again, or keep `corpus watch --site` running.");
 
             if (open)
                 _openInBrowser(result.IndexPage);

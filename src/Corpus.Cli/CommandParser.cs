@@ -30,7 +30,8 @@ public class CommandParser(IEnumerable<ICommand> commands, IConsole console) : I
           links <note | n>           A note's outgoing links
           backlinks <note | n>       Notes that link to a note
           related <note | n>         Notes with similar wording
-          watch [--limit <n>]        Keep the index up to date as notes change
+          watch [--site] [--limit <n>]
+                                     Keep the index (and with --site, the web pages) up to date
           doctor                     Check for problems and how to fix them
           stats                      Overview of the corpus
           site [--open]              Render your notes as web pages to browse
