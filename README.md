@@ -20,6 +20,7 @@ It provides:
 * Fast, ranked search over your notes, forgiving of word forms and typos
 * Link-aware relevance (what’s central vs incidental)
 * Links, backlinks, and related notes
+* Your notes as web pages to browse, generated from the same files
 * Deterministic, rebuildable indexes
 * A read-only [MCP](https://modelcontextprotocol.io) server, so AI clients like Claude Code can search and read your notes
 * A clear separation between *writing* and *understanding*
@@ -57,7 +58,7 @@ Corpus is for people who want something **simpler, stricter, and more durable**.
   Markdown files are the source of truth. All derived data can be rebuilt.
 
 * **CLI-first**
-  The CLI defines behavior. Everything else (the MCP server, a future GUI) is built on the same core.
+  The CLI defines behavior. Everything else (the MCP server, the HTML pages) is built on the same core.
 
 * **Deterministic behavior**
   The same corpus and query produce the same results.
@@ -149,6 +150,7 @@ corpus related event-sourcing
 | `corpus watch [--limit <n>]` | Keep the index and link graph up to date as notes change. Never modifies notes |
 | `corpus doctor` | Check for problems (stale index, broken or ambiguous links, untitled notes, editor setup) and say how to fix each. Exits 1 if it finds any |
 | `corpus stats` | Overview: notes, words, tags, links, orphans, most-linked notes, and index status |
+| `corpus site [--open]` | Render your notes as web pages in `.corpus/site/` to browse. `--open` opens them in your browser |
 | `corpus mcp [--root <folder>]` | Run the read-only MCP server over stdio |
 
 `<note>` can be a path, filename, title, or alias, matched the same way as `[[links]]`. A number picks from the last list printed by `search`, `links`, `backlinks`, or `related`, so `corpus open <n>` works after any of them.
@@ -238,6 +240,24 @@ The goal is simple:
 
 ---
 
+## Browsing Your Notes
+
+`corpus site` turns your notes into a set of web pages for reading in a browser:
+
+```bash
+corpus site --open
+```
+
+* **A page per note**, with `[[links]]` that work (including `[[note#heading]]`), plus the notes that link to it, related notes, and its tags
+* **An index page** with every note by folder, your tags, the most-linked notes, and what changed recently
+* **Tag pages** and a **health page** listing broken and ambiguous links, untitled notes, and orphans
+
+Broken and ambiguous links are marked in red; hover one to see why. Images and other files your notes link to load from where they are.
+
+The pages are plain HTML files in `.corpus/site/`, opened straight from disk with no server, in light or dark mode to match your system. They're for your own reading, so notes render as written, raw HTML included. `corpus site` only reads your notes and the index; run it again after `corpus index` to refresh the pages.
+
+---
+
 ## Using Corpus with Claude Code
 
 `corpus mcp` runs a local, read-only MCP server, so Claude Code and Claude Desktop can search and read your notes:
@@ -302,6 +322,7 @@ Done:
 * `corpus watch` re-indexes as you edit
 * Health checks and an overview in the CLI (`doctor`, `stats`)
 * Installable as a .NET tool (`corpus` command)
+* Browse your notes as web pages (`corpus site`)
 * Link graph with backlinks, broken and ambiguous link reporting
 * Search that handles word forms and typos
 * Deterministic ranking with explainability
@@ -311,7 +332,8 @@ Done:
 Next:
 
 * Note type and recency in ranking
-* Optional read-only GUI for browsing the corpus, inspecting backlinks, and seeing why notes rank the way they do
+* Refresh the web pages while `corpus watch` runs
+* Remove the unused GUI projects (`Corpus.MAUI`, `Corpus.WebUI`), now that `corpus site` covers browsing
 
 ---
 
