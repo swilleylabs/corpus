@@ -22,15 +22,9 @@ jobs:
       with:
         dotnet-version: '10.0.x'
 
-    # Only the projects that ship and their tests: the GUI projects need MAUI workloads.
-    # Run every project even if one fails, so one run reports every failure.
+    # Builds the whole solution and runs every test project, reporting all failures.
     - name: Test
-      run: |
-        failed=0
-        for project in tests/Corpus.Core.Tests tests/Corpus.Cli.Tests tests/Corpus.Engine.Lucene.Tests tests/Corpus.Mcp.Tests; do
-          dotnet test "$project" -c Release || failed=1
-        done
-        exit $failed
+      run: dotnet test corpus.slnx -c Release
 
     # Keep the file-based app example building against the current code.
     - name: Build example

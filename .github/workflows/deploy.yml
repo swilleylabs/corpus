@@ -35,12 +35,8 @@ jobs:
         fi
         echo "VERSION=$version" >> "$GITHUB_ENV"
 
-    # Only the projects that ship and their tests: the GUI projects need MAUI workloads.
     - name: Test
-      run: |
-        for project in tests/Corpus.Core.Tests tests/Corpus.Cli.Tests tests/Corpus.Engine.Lucene.Tests tests/Corpus.Mcp.Tests; do
-          dotnet test "$project" -c Release
-        done
+      run: dotnet test corpus.slnx -c Release
 
     - name: Pack
       run: |

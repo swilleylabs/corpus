@@ -60,6 +60,7 @@ public sealed class StdioServerTests : IAsyncLifetime
     [Fact]
     public async Task Server_ReportsItsNameAndInstructions()
     {
+        Assert.NotNull(_client.ServerInfo);
         Assert.Equal(CorpusMcpServer.ServerName, _client.ServerInfo.Name);
         Assert.Equal(CorpusMcpServer.Instructions, _client.ServerInstructions);
         await Task.CompletedTask;
