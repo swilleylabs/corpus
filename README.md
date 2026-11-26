@@ -333,21 +333,17 @@ Next:
 
 * Note type and recency in ranking
 * Refresh the web pages while `corpus watch` runs
-* Remove the unused GUI projects (`Corpus.MAUI`, `Corpus.WebUI`), now that `corpus site` covers browsing
 
 ---
 
 ## Development
 
 ```bash
-dotnet build src/Corpus.Cli
-dotnet test tests/Corpus.Core.Tests
-dotnet test tests/Corpus.Cli.Tests
-dotnet test tests/Corpus.Engine.Lucene.Tests
-dotnet test tests/Corpus.Mcp.Tests
+dotnet build
+dotnet test
 ```
 
-Build and test these projects rather than the whole solution: the solution also contains GUI projects that need the .NET MAUI workloads.
+From the repository root, these build the whole solution and run every test project. All you need is the .NET 10 SDK.
 
 To use the Corpus libraries from your own code, see [`examples/FileBasedApp`](examples/FileBasedApp/README.md): a single C# file that searches a corpus and follows its links.
 
