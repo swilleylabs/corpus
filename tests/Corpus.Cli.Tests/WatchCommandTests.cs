@@ -60,7 +60,7 @@ public class WatchCommandTests
             .Execute(["watch", .. options]);
 
         Assert.Equal(2, result);
-        console.Received().WriteLineError("Usage: corpus watch [--limit <n>]");
+        console.Received().WriteLineError("Usage: corpus watch [--site] [--limit <n>]");
     }
 
     [Fact]
@@ -127,6 +127,59 @@ public class WatchCommandTests
             File.Delete(orleans);
             await Eventually("delete", () => Search("actors").Count == 0);
             await Eventually("link graph after delete", () => graph.Load(indexPath)?.Backlinks("kafka.md").Count == 0);
+        }
+        finally
+        {
+            watch.Kill(entireProcessTree: true);
+            await watch.WaitForExitAsync();
+            Directory.Delete(container, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Runs the real `corpus watch --site` process and checks that the web pages follow
+    /// note changes: new notes get a page, links point at them, deleted notes lose theirs.
+    /// </summary>
+    [Fact]
+    public async Task WatchSite_KeepsTheWebPagesCurrent()
+    {
+        var container = Path.Combine(Path.GetTempPath(), "corpus-watch-tests", Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(container, "notes");
+        new CorpusInitializer().Initialize(Path.Combine(root, Constants.CorpusDirName));
+        var kafka = Path.Combine(root, "kafka.md");
+        File.WriteAllText(kafka, "# Kafka\n\nA log of events.\n");
+
+        var site = Path.Combine(root, Constants.CorpusDirName, "site");
+        string? Page(string relative)
+        {
+            var path = Path.Combine(site, relative);
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+
+        using var watch = Process.Start(new ProcessStartInfo("dotnet", [Path.Combine(AppContext.BaseDirectory, "corpus.dll"), "watch", "--site"])
+        {
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        })!;
+        watch.OutputDataReceived += (_, _) => { };
+        watch.ErrorDataReceived += (_, _) => { };
+        watch.BeginOutputReadLine();
+        watch.BeginErrorReadLine();
+
+        try
+        {
+            await Eventually("initial site", () => Page("notes/kafka.html")?.Contains("A log of events.") == true);
+
+            var orleans = Path.Combine(root, "orleans.md");
+            File.WriteAllText(orleans, "# Orleans\n\nVirtual actors. See [[kafka]].\n");
+            await Eventually("new note page", () =>
+                Page("notes/orleans.html")?.Contains("<a class=\"wikilink\" href=\"kafka.html\">kafka</a>") == true);
+            await Eventually("backlink on the linked page", () => Page("notes/kafka.html")?.Contains("<a href=\"orleans.html\">Orleans</a>") == true);
+
+            File.Delete(orleans);
+            await Eventually("deleted note's page removed", () => Page("notes/orleans.html") is null);
+            Assert.False(File.ReadAllText(kafka).StartsWith("---"), "watch must not add front matter");
         }
         finally
         {

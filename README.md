@@ -147,7 +147,7 @@ corpus related event-sourcing
 | `corpus links <note \| n>` | A note's outgoing links, with broken and ambiguous ones flagged |
 | `corpus backlinks <note \| n>` | Notes that link to a note |
 | `corpus related <note \| n>` | Notes whose wording is most similar to a note |
-| `corpus watch [--limit <n>]` | Keep the index and link graph up to date as notes change. Never modifies notes |
+| `corpus watch [--site] [--limit <n>]` | Keep the index and link graph up to date as notes change. `--site` also rebuilds the `corpus site` pages. Never modifies notes |
 | `corpus doctor` | Check for problems (stale index, broken or ambiguous links, untitled notes, editor setup) and say how to fix each. Exits 1 if it finds any |
 | `corpus stats` | Overview: notes, words, tags, links, orphans, most-linked notes, and index status |
 | `corpus site [--open]` | Render your notes as web pages in `.corpus/site/` to browse. `--open` opens them in your browser |
@@ -254,7 +254,7 @@ corpus site --open
 
 Broken and ambiguous links are marked in red; hover one to see why. Images and other files your notes link to load from where they are.
 
-The pages are plain HTML files in `.corpus/site/`, opened straight from disk with no server, in light or dark mode to match your system. They're for your own reading, so notes render as written, raw HTML included. `corpus site` only reads your notes and the index; run it again after `corpus index` to refresh the pages.
+The pages are plain HTML files in `.corpus/site/`, opened straight from disk with no server, in light or dark mode to match your system. They're for your own reading, so notes render as written, raw HTML included. `corpus site` only reads your notes and the index; run it again after `corpus index` to refresh the pages. Or run `corpus watch --site`, which rebuilds them each time you save a note, so refreshing the browser shows your latest edits.
 
 ---
 
@@ -322,7 +322,7 @@ Done:
 * `corpus watch` re-indexes as you edit
 * Health checks and an overview in the CLI (`doctor`, `stats`)
 * Installable as a .NET tool (`corpus` command)
-* Browse your notes as web pages (`corpus site`)
+* Browse your notes as web pages (`corpus site`), kept current by `corpus watch --site`
 * Link graph with backlinks, broken and ambiguous link reporting
 * Search that handles word forms and typos
 * Deterministic ranking with explainability
@@ -332,7 +332,6 @@ Done:
 Next:
 
 * Note type and recency in ranking
-* Refresh the web pages while `corpus watch` runs
 
 ---
 

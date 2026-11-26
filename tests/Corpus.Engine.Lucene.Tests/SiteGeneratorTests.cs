@@ -167,6 +167,43 @@ public sealed class SiteGeneratorTests : IDisposable
     }
 
     [Fact]
+    public void Regenerating_UpdatesInPlace_RemovingStaleFilesAndEmptyFolders()
+    {
+        Generate();
+        var stray = Path.Combine(SiteDir, "notes", "old", "deep", "gone.html");
+        Directory.CreateDirectory(Path.GetDirectoryName(stray)!);
+        File.WriteAllText(stray, "stale");
+        var cqrsPage = Path.Combine(SiteDir, "notes", "architecture", "cqrs.html");
+        var marker = Path.Combine(SiteDir, "notes", "architecture");
+
+        File.Delete(Path.Combine(_corpus.Root, "work", "index.md"));
+        Index();
+        Generate();
+
+        Assert.False(Directory.Exists(Path.Combine(SiteDir, "notes", "old")));
+        Assert.False(Directory.Exists(Path.Combine(SiteDir, "notes", "work")));
+        Assert.True(Directory.Exists(marker));
+        Assert.True(File.Exists(cqrsPage));
+        Assert.DoesNotContain(SiteFiles(), f => f.EndsWith(".tmp", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void NoteRenamedOnlyInCase_GetsAPageWithItsNewName()
+    {
+        Generate();
+        var oldPath = Path.Combine(_corpus.Root, "scratch.md");
+        var temp = Path.Combine(_corpus.Root, "temp.md");
+        File.Move(oldPath, temp); // two steps, so case-insensitive file systems rename too
+        File.Move(temp, Path.Combine(_corpus.Root, "Scratch.md"));
+        Index();
+
+        Generate();
+
+        Assert.Contains("notes/Scratch.html", SiteFiles());
+        Assert.DoesNotContain("notes/scratch.html", SiteFiles());
+    }
+
+    [Fact]
     public void NoteDeletedAfterIndexing_HasNoPage_AndLinksToItAreMarked()
     {
         File.Delete(Path.Combine(_corpus.Root, "architecture", "read-models.md"));

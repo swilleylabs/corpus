@@ -24,7 +24,7 @@ public sealed record SiteResult(
 /// <summary>
 /// Renders the corpus as static HTML pages for reading: one page per note with resolved
 /// [[links]], backlinks, and related notes, plus an index, tag pages, and a health page.
-/// Reads notes and the index; writes only inside the output folder, which it replaces.
+/// Reads notes and the index; writes only inside the output folder, updating it in place.
 /// The same corpus always produces the same files.
 /// </summary>
 public sealed partial class SiteGenerator(IFileSystem fileSystem, ICorpusEngine engine, IMarkdownParser markdownParser)
@@ -41,18 +41,16 @@ public sealed partial class SiteGenerator(IFileSystem fileSystem, ICorpusEngine 
     public static string OutputPath(IFileSystem fileSystem, CorpusPathFindResult corpus) =>
         fileSystem.PathCombine(corpus.CorpusDir.Path, SiteDirName);
 
+    public static string IndexPagePath(IFileSystem fileSystem, CorpusPathFindResult corpus) =>
+        fileSystem.PathCombine(OutputPath(fileSystem, corpus), "index.html");
+
     public SiteResult Generate(CorpusPathFindResult corpus, LinkGraph graph, HealthReport health)
     {
         var output = OutputPath(fileSystem, corpus);
-        if (fileSystem.DirectoryExists(output))
-            fileSystem.DeleteDirectory(output, recursive: true);
         fileSystem.CreateDirectory(output);
 
         var (notes, missing) = LoadNotes(corpus, graph);
         var site = new SiteContext(graph, notes, new LinkResolver(graph.Notes));
-
-        foreach (var note in notes)
-            Write(output, note.PagePath, NotePage(corpus, site, note));
 
         var tags = notes
             .SelectMany(n => n.Tags.Select(t => (Tag: t, Note: n)))
@@ -64,16 +62,26 @@ public sealed partial class SiteGenerator(IFileSystem fileSystem, ICorpusEngine 
             .OrderBy(t => t.Slug, StringComparer.Ordinal)
             .ToList();
 
+        // Pages are updated in place, not by emptying the folder first, so a browser
+        // refreshing while `corpus watch --site` rebuilds never finds a page missing.
+        var pages = notes.Select(n => n.PagePath)
+            .Concat(tags.Select(t => TagPagePath(t.Slug)))
+            .Concat([$"{SitePaths.TagsDir}/index.html", "health.html", "index.html", "style.css"]);
+        RemoveStaleFiles(output, pages);
+
+        foreach (var note in notes)
+            Write(output, note.PagePath, NotePage(corpus, site, note));
+
         foreach (var tag in tags)
             Write(output, TagPagePath(tag.Slug), TagPage(tag));
         Write(output, $"{SitePaths.TagsDir}/index.html", TagsIndexPage(tags));
         Write(output, "health.html", HealthPage(site, health, missing));
         Write(output, "index.html", IndexPage(site, tags, health));
-        fileSystem.WriteAllText(fileSystem.PathCombine(output, "style.css"), Stylesheet);
+        Write(output, "style.css", Stylesheet);
 
         return new SiteResult(
             output,
-            fileSystem.PathCombine(output, "index.html"),
+            IndexPagePath(fileSystem, corpus),
             notes.Count,
             tags.Count,
             missing);
@@ -469,7 +477,35 @@ public sealed partial class SiteGenerator(IFileSystem fileSystem, ICorpusEngine 
         var folder = Path.GetDirectoryName(fullPath);
         if (folder is not null)
             fileSystem.CreateDirectory(folder);
-        fileSystem.WriteAllText(fullPath, html);
+        // Atomic, so a page being read is never half-written.
+        fileSystem.WriteAllTextAtomic(fullPath, html);
+    }
+
+    /// <summary>
+    /// Deletes every file in the output folder that isn't one of <paramref name="pages"/>
+    /// (pages of deleted notes and tags), then any folders left empty. Names are compared
+    /// exactly, so a note renamed only in case gets a page with its new name.
+    /// </summary>
+    private void RemoveStaleFiles(string output, IEnumerable<string> pages)
+    {
+        var keep = pages.Select(p => fileSystem.PathCombine([output, .. p.Split('/')])).ToHashSet(StringComparer.Ordinal);
+        var stale = fileSystem.EnumerateFiles(output, "*", SearchOption.AllDirectories)
+            .Where(f => !keep.Contains(f))
+            .ToList();
+
+        foreach (var file in stale)
+            fileSystem.DeleteFile(file);
+
+        foreach (var file in stale)
+        {
+            for (var folder = Path.GetDirectoryName(file);
+                 folder is not null && folder.Length > output.Length && fileSystem.DirectoryExists(folder) &&
+                 !fileSystem.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Any();
+                 folder = Path.GetDirectoryName(folder))
+            {
+                fileSystem.DeleteDirectory(folder, recursive: true);
+            }
+        }
     }
 
     private static string H(string text) => WebUtility.HtmlEncode(text);
