@@ -3,6 +3,13 @@ name: Main Deploy
 # Publishing a GitHub release (tag like v1.1.0) builds, tests, and publishes every
 # package at that version: the libraries and the `corpus` tool to nuget.org, and the
 # tool package as a release asset.
+#
+# Publishing uses NuGet trusted publishing: no stored API key. GitHub signs a short-lived
+# OIDC token for this run, and nuget.org swaps it for an API key that lasts one hour.
+# Needs, on nuget.org, a trusted publishing policy for repository swilleylabs/corpus and
+# workflow file deploy.yml, and the NUGET_USER secret: the nuget.org profile name
+# (not the email address) that owns the policy.
+# https://learn.microsoft.com/nuget/nuget-org/trusted-publishing
 
 on:
   release:
@@ -11,6 +18,7 @@ on:
 
 permissions:
   contents: write # upload the tool package to the release
+  id-token: write # let NuGet/login request the OIDC token for trusted publishing
 
 jobs:
   publish_nuget:
@@ -49,5 +57,12 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: gh release upload "$GITHUB_REF_NAME" "./nupkg/SwilleyLabs.Corpus.$VERSION.nupkg" --clobber
 
+    # Right before pushing: the temporary key is only valid for an hour.
+    - name: NuGet login (OIDC to temporary API key)
+      id: nuget_login
+      uses: NuGet/login@v1
+      with:
+        user: ${{ secrets.NUGET_USER }}
+
     - name: Push all packages to NuGet
-      run: dotnet nuget push "./nupkg/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+      run: dotnet nuget push "./nupkg/*.nupkg" --api-key ${{ steps.nuget_login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
